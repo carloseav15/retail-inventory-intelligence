@@ -8,6 +8,7 @@ from typing import Annotated
 import pgserver
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import sql
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field, PositiveInt, TypeAdapter, ValidationError
 from inventory import ROOT
 
 from . import reconciliation as recon
+from . import rfid
 from .tools import (
     MAX_RECORDS,
     Catalog,
@@ -30,14 +32,14 @@ from .tools import (
 bearer = HTTPBearer(auto_error=False)
 
 
-def load_access():
+def load_access(variable="RII_KEYS"):
     try:
         keys = TypeAdapter(dict[str, set[PositiveInt]]).validate_json(
-            os.environ.get("RII_KEYS", ""), strict=True
+            os.environ.get(variable, ""), strict=True
         )
     except ValidationError:
         raise RuntimeError(
-            "Configure RII_KEYS as a JSON mapping of tokens to store IDs"
+            f"Configure {variable} as a JSON mapping of tokens to store IDs"
         ) from None
     if not keys or any(
         len(k) < 32 or not k.isascii() or not k.isalnum() or not v
@@ -52,6 +54,11 @@ def load_access():
 @asynccontextmanager
 async def lifespan(app):
     app.state.keys = load_access()
+    app.state.import_keys = (
+        load_access("RII_IMPORT_KEYS") if "RII_IMPORT_KEYS" in os.environ else {}
+    )
+    if app.state.keys.keys() & app.state.import_keys.keys():
+        raise RuntimeError("Use different read and import tokens")
     dataset = os.environ.get("RII_DATASET", "sample")
     if not dataset.isascii() or not dataset.isidentifier() or len(dataset) > 40:
         raise RuntimeError("Invalid RII_DATASET")
@@ -69,6 +76,12 @@ async def lifespan(app):
             raise RuntimeError(
                 "Run inventory.py with the selected dataset parameters to install weekly evidence"
             )
+        app.state.import_ready = bool(
+            conn.execute(
+                "SELECT 1 FROM pg_tables WHERE schemaname=%s AND tablename='rfid_imports'",
+                (app.state.schema,),
+            ).fetchone()
+        )
     yield
 
 
@@ -110,7 +123,7 @@ def get_toolbox(store_id: int, allowed: Access, db: DB):
 
 app = FastAPI(
     title="Retail Inventory Intelligence",
-    description="Read-only synthetic retail data",
+    description="Synthetic retail data. Session uploads require a separate import token.",
     lifespan=lifespan,
 )
 router = APIRouter(prefix="/stores/{store_id}")
@@ -253,6 +266,84 @@ def search_queue(tools: Tools, params: Annotated[QueuePage, Query()]):
 def export_search_queue(tools: Tools, params: Annotated[recon.Export, Query()]):
     """Download the entire worklist in English or Spanish."""
     return recon.worklist(tools, params)
+
+
+@router.get("/imports")
+def imports(tools: Tools, params: Annotated[SessionPage, Query()], request: Request):
+    """Trace an uploaded session to its observations via store, week and kind."""
+    if not request.app.state.import_ready:
+        raise HTTPException(503, "Run the dataset generator to install RFID tables")
+    return recon.listing(
+        tools,
+        """
+        SELECT * FROM rfid_imports WHERE store_id=%(store)s
+        AND (%(week_of)s::date IS NULL OR week_of=%(week_of)s)
+        AND (%(kind)s::text IS NULL OR kind=%(kind)s)
+        ORDER BY week_of DESC,kind
+    """,
+        {"week_of": params.week_of, "kind": params.kind},
+        params.limit,
+        params.offset,
+    )
+
+
+def import_file(state, store_id, data, preview):
+    with psycopg.connect(state.uri, connect_timeout=3) as conn:
+        conn.execute(
+            sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(state.schema))
+        )
+        conn.execute("SET LOCAL lock_timeout='5s'")
+        conn.execute("SET LOCAL statement_timeout='120s'")
+        return rfid.import_session(conn, data, store_id, preview=preview)
+
+
+@router.post(
+    "/imports",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"text/csv": {"schema": {"type": "string"}}},
+        }
+    },
+)
+async def upload(
+    store_id: int,
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    preview: bool = False,
+):
+    """Validate a synthetic CSV or commit it with a fresh weekly reconciliation."""
+    state = request.app.state
+    if not credentials:
+        raise HTTPException(
+            401, "Import token required", headers={"WWW-Authenticate": "Bearer"}
+        )
+    token = credentials.credentials
+    if not token.isascii() or not any(
+        secrets.compare_digest(token, k) and store_id in stores
+        for k, stores in state.import_keys.items()
+    ):
+        raise HTTPException(403, "Import not allowed for this store")
+    if not state.import_ready:
+        raise HTTPException(503, "Run the dataset generator to install RFID tables")
+    if (
+        request.headers.get("content-type", "").split(";")[0].strip().lower()
+        != "text/csv"
+    ):
+        raise HTTPException(415, "Send a text/csv body")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > rfid.MAX_BYTES:
+            raise HTTPException(413, "File exceeds 8 MiB")
+        data.extend(chunk)
+    try:
+        return await run_in_threadpool(
+            import_file, state, store_id, bytes(data), preview
+        )
+    except rfid.Conflict as error:
+        raise HTTPException(409, str(error)) from error
+    except rfid.InvalidBatch as error:
+        raise HTTPException(422, str(error)) from error
 
 
 app.include_router(router)

@@ -1,0 +1,3 @@
+session_id,store_id,week_of,kind,sku,epc,read_count,peak_rssi
+DEMO-SEARCH-01,1,2026-01-19,search,CHR-100,DEMO-1-CHR-100-8,3,-58
+DEMO-SEARCH-01,1,2026-01-19,search,CHR-100,DEMO-1-CHR-100-9,6,-49

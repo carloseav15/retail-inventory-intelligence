@@ -27,6 +27,11 @@ def database(path):
         yield conn
 
 
+def prepare_imports(conn):
+    if not conn.execute("SELECT to_regclass('rfid_imports')").fetchone()[0]:
+        conn.execute((ROOT / "sql/imports.sql").read_text())
+
+
 def prepare_history(conn, *, refresh=False):
     """Install the read model in the selected dataset, including phase 1 datasets."""
     exists = conn.execute("SELECT to_regclass('weekly_evidence')").fetchone()[0]
@@ -59,6 +64,7 @@ def generate(conn, schema, stores, products, weeks, seed, *, refresh=False):
                 raise ValueError(
                     "Dataset parameters differ. Choose a new --dataset name."
                 )
+            prepare_imports(conn)
             prepare_history(conn, refresh=refresh)
             return
         conn.execute((ROOT / "sql/schema.sql").read_text())
@@ -72,6 +78,7 @@ def generate(conn, schema, stores, products, weeks, seed, *, refresh=False):
                 [(sku, title, 25 + i * 10) for i, (sku, title) in enumerate(PRODUCTS)],
             )
         conn.execute((ROOT / "sql/generate.sql").read_text())
+        prepare_imports(conn)
         prepare_history(conn)
 
 

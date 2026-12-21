@@ -47,7 +47,7 @@ Allow several GB of free space. Supported ranges are 1–5 stores, 6–10,000 pr
 - `count_evidence` is a verification view. Positive pending means unverified units, a negative value means surplus. Physical evidence never updates book stock. No cause or monetary loss is inferred.
 - [Schema](sql/schema.sql) · [Generator](sql/generate.sql) · [Database tests](test_inventory.py)
 
-## Run the read-only API
+## Run the API in read-only mode
 
 Generate the sample above first. In a local shell, create a temporary token for store 1 and start a single server. Use the same shell for the example request.
 
@@ -79,7 +79,7 @@ Use exact Monday dates such as 2026-01-05. Unmatched filters return an empty pag
 
 ### Implementation and verification
 
-The [toolbox](app/tools.py) adapts the order agent's search_orders and check_inventory calls to the same parameterized queries used by the API. Each request runs in a read-only PostgreSQL transaction with a five-second query timeout. Store selection stays outside tool arguments. Warehouse shipping eligibility and reorder thresholds are omitted because the new data model lacks that information. No model credentials or external calls are needed. Natural-language answers belong to phase 5.
+The [toolbox](app/tools.py) adapts the order agent's search_orders and check_inventory calls to the same parameterized queries used by the API. Each GET request runs in a read-only PostgreSQL transaction with a five-second query timeout. Store selection stays outside tool arguments. Warehouse shipping eligibility and reorder thresholds are omitted because the new data model lacks that information. No model credentials or external calls are needed. Natural-language answers belong to phase 5.
 
 REST combines the book snapshot and physical evidence in one inventory request. Defer GraphQL until a client needs flexible cross-resource selection. The local bearer map is a demonstration mechanism. Revisit identity, secret management and least-privilege database roles before any network deployment.
 
@@ -87,7 +87,7 @@ Run `uv run pytest -q` for isolated database and API tests. After generating the
 
 ## Weekly reconciliation (phase 3)
 
-Run the original generation command once for each existing dataset. It installs the [weekly evidence model](sql/reconciliation.sql) without replacing snapshots. The API reads precomputed counts. After a source change, run the same command with `--refresh-history` while the API is offline. A future importer must refresh the model after accepting a batch. The automatic install and explicit refresh do not update recorded stock.
+Run the original generation command once for each existing dataset. It installs the [weekly evidence model](sql/reconciliation.sql) without replacing snapshots. The API reads precomputed counts. After a source change, run the same command with `--refresh-history` while the API is offline. The RFID importer refreshes the model automatically in the same transaction. The automatic install and explicit refresh do not update recorded stock.
 
 For example, in an authenticated session use these GET routes under `/stores/1`:
 
@@ -108,3 +108,44 @@ Except for history, omit week_of to select the latest completed store count. Lis
 - Compare the same store and SKU exactly seven days apart. A nonzero gap without a preceding count is a baseline. After balance it is new. A continuing sign is repeated and a changed sign is reversed. Missing weeks break streaks. A balanced SKU after a discrepancy is resolved.
 - Only newly verified units within the same week's follow-up search count as recovered, capped at the initial shortage. A later balanced count alone proves no physical recovery. If only the book quantity changed, the label is book_changed. This does not establish why the book changed. Other cross-week closures are recount_or_mixed. No movements, damaged-tag states or individual unit expectations are inferred.
 - A never-observed SKU shortage goes to record review. Surpluses require verification. Remaining shortages enter the physical queue. Demo priorities are P1 for reversals or at least three consecutive weeks, P2 for two weeks or partial recovery, P3 otherwise. Within priority, sort by descending exposure, descending streak and then SKU. These rules are illustrative.
+
+## Import synthetic RFID sessions (phase 4)
+
+Try the full cycle locally with a separate dataset. The two generated weeks are preserved. The initializer adds a store 1 book snapshot for January 19 with ten CHR-100 chairs and two reservations. It does not replace accepted sessions.
+
+```sh
+uv run python rfid_demo.py init
+uv run python rfid_demo.py preview examples/full.csv
+uv run python rfid_demo.py import examples/full.csv
+uv run python rfid_demo.py import examples/search.csv
+uv run python rfid_demo.py import examples/search.csv
+```
+
+The [count](examples/full.csv) has 27 reads of eight distinct chairs. The [search](examples/search.csv) has nine reads of tags 8 and 9. Tag 8 was already counted. Physical evidence now covers nine units, leaving one outstanding. The final replay returns `unchanged`. Use `RII_DATASET=rfid` with the server instructions above. See `/stores/1/imports` for provenance, `/stores/1/readings?week_of=2026-01-19&kind=search` for tag details and `/stores/1/search-queue` for remaining work.
+
+### Input contract
+
+- One UTF-8 CSV per session, up to 8 MiB. Use the exact example header. Only synthetic IDs and registered demo tags are accepted. Do not submit actual scanner exports or private data.
+- A session ID starts with DEMO- and is unique per store. Every row must carry the same session, store, ISO week date and kind. A matching book snapshot must already exist. The CLI defaults to dataset rfid and store 1. Use `--dataset` and `--store` to target another prepared dataset.
+- One full count and one subsequent search per store and week. A full count covers every snapshot SKU. A product with zero observations needs a row with blank EPC, read_count 0 and blank peak_rssi. Searches contain only observed tags. Omitted products in a search do not change the count.
+- Use one aggregate row per tag, a positive read count and integer peak RSSI between -127 and 0. Identical duplicates collapse. Conflicting duplicates, unknown tags, mixed stores, incomplete counts and changes to accepted sessions reject the whole batch. Reordering does not affect replay detection.
+- A transaction serializes imports, records the session and its observations, then rebuilds the weekly evidence. A failed refresh rolls back the entire import. This full rebuild can temporarily delay readers on larger datasets. Recorded stock and reservations are untouched. Re-run the original generator with matching parameters to upgrade older datasets once before importing.
+
+### Optional local HTTP uploads
+
+Keep the read token configuration above. To enable uploads, create a **different** token in the same shell before starting Uvicorn.
+
+```sh
+IMPORT_TOKEN=$(uv run python -c 'import secrets; print(secrets.token_hex(32))')
+export RII_IMPORT_KEYS=$(printf '{"%s":[1]}' "$IMPORT_TOKEN")
+export RII_DATASET=rfid
+```
+
+Send a raw CSV body to preview. Remove `?preview=true` to commit. Use the same route with the search file after accepting the full count.
+
+```sh
+curl -fsS -H "Authorization: Bearer $IMPORT_TOKEN" -H 'Content-Type: text/csv' \
+  --data-binary @examples/full.csv 'http://127.0.0.1:8000/stores/1/imports?preview=true'
+```
+
+Uploads are disabled without the import mapping. Read keys cannot upload. Import keys cannot read. Scope is checked against the route and file. Invalid files return 422 and conflicting sessions return 409. Stop the server and unset both token variables and mappings after use. The integration suite exercises live loopback HTTP, concurrent replay and refresh rollback. No external reader is required.
