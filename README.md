@@ -1,6 +1,6 @@
 # Retail Inventory Intelligence
 
-Phase 1 builds synthetic weekly inventory history in a local PostgreSQL database. It connects a fictional order catalog to physical counts, reservations and targeted RFID searches. All customers, prices, tags and observations are simulated. No workplace files, live readers, external APIs or cloud accounts are required.
+The generator builds synthetic weekly inventory history in a local PostgreSQL database. It connects a fictional order catalog to physical counts, reservations and targeted RFID searches. All customers, prices, tags and observations are simulated. No workplace files, live readers, external APIs or cloud accounts are required.
 
 ## Run the sample
 
@@ -47,4 +47,40 @@ Allow several GB of free space. Supported ranges are 1–5 stores, 6–10,000 pr
 - `count_evidence` is a verification view. Positive pending means unverified units, a negative value means surplus. Physical evidence never updates book stock. No cause or monetary loss is inferred.
 - [Schema](sql/schema.sql) · [Generator](sql/generate.sql) · [Database tests](test_inventory.py)
 
-Future phases will introduce the API, reconciliation workflow, import validation, assistant, web reports and mobile client. This repository currently contains only the data foundation.
+## Run the read-only API
+
+Generate the sample above first. In a local shell, create a temporary token for store 1 and start a single server. Use the same shell for the example request.
+
+```sh
+TOKEN=$(uv run python -c 'import secrets; print(secrets.token_hex(32))')
+export RII_KEYS=$(printf '{"%s":[1]}' "$TOKEN")
+export RII_DATASET=sample
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+API_PID=$!
+# Wait until Uvicorn reports startup complete.
+curl -fsS -H "Authorization: Bearer $TOKEN" \
+  'http://127.0.0.1:8000/stores/1/inventory?week_of=2026-01-05&sku=CHR-100'
+kill "$API_PID"
+unset RII_KEYS RII_DATASET TOKEN API_PID
+```
+
+Use `/docs` for interactive OpenAPI documentation. The public health probe at `/health` checks PostgreSQL. Data routes require a bearer token. The server reads `RII_KEYS` once at startup as a JSON map of random alphanumeric tokens (32+ characters) to allowed store ID lists. Missing configuration stops startup. Keys are for this local simulation only. Do not commit credentials. The server selects one dataset at startup, defaulting to sample. Choose annual after generating it above.
+
+| GET route | Filters and behavior |
+| --- | --- |
+| /stores | Only stores granted to this token |
+| /stores/{store_id}/products | sku, product_name (substring) |
+| /stores/{store_id}/inventory | sku, product_name, week_of (latest by default). Includes reservations, availability and RFID evidence. |
+| /stores/{store_id}/orders | order_id, customer (substring), status, sku. Includes all order lines. |
+| /stores/{store_id}/sessions | week_of, kind (full or search) |
+| /stores/{store_id}/readings | Required week_of, optional kind and sku. Returns synthetic EPCs. |
+
+Use exact Monday dates such as 2026-01-05. Unmatched filters return an empty page. Store-specific lists accept limit (default 20, maximum 100) and offset. Follow next_offset until null. The first inventory and order pages also report total_matches. Missing or invalid credentials return 401, unauthorized stores 403, invalid filters 422 and unavailable connections or timeouts 503.
+
+### Implementation and verification
+
+The [toolbox](app/tools.py) adapts the order agent's search_orders and check_inventory calls to the same parameterized queries used by the API. Each request runs in a read-only PostgreSQL transaction with a five-second query timeout. Store selection stays outside tool arguments. Warehouse shipping eligibility and reorder thresholds are omitted because the new data model lacks that information. No model credentials or external calls are needed. Natural-language answers belong to phase 5.
+
+REST combines the book snapshot and physical evidence in one inventory request. Defer GraphQL until a client needs flexible cross-resource selection. The local bearer map is a demonstration mechanism. Revisit identity, secret management and least-privilege database roles before any network deployment.
+
+Run `uv run pytest -q` for isolated database and API tests. After generating the annual dataset, run `uv run python smoke_api.py` for a live HTTP check. It binds a temporary loopback port and shuts down on completion.
