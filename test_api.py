@@ -364,3 +364,13 @@ async def test_unavailable_provider(client, status):
     result = await client.post("/stores/1/ask", json={"question": "Weekly summary"})
     assert result.status_code == status
     assert "sources" not in result.json()
+
+
+async def test_trend_matches_scorecard_and_store_scope(client):
+    query = "?week_of=2026-01-12"
+    assert (await client.get("/stores/2/trend" + query)).status_code == 403
+    trend = (await client.get("/stores/1/trend" + query)).json()
+    assert [row["week_of"] for row in trend] == ["2026-01-05", "2026-01-12"]
+    score = (await client.get("/stores/1/scorecard" + query)).json()
+    for key, value in trend[-1].items():
+        assert score[key] == value

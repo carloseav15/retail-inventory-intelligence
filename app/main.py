@@ -3,6 +3,7 @@
 import os
 import secrets
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Annotated
 
 import pgserver
@@ -382,6 +383,12 @@ def ask(body: Question, tools: Tools, request: Request) -> AgentAnswer:
         raise HTTPException(503, "Model quota unavailable") from exc
     except ModelUnavailable as exc:
         raise HTTPException(502, "Model unavailable") from exc
+
+
+@router.get("/trend")
+def trend(tools: Tools, week_of: date):
+    """Twelve completed weekly cuts up to and including the selected date."""
+    return recon.rows(tools, recon.TREND, week=week_of)
 
 
 app.include_router(router)

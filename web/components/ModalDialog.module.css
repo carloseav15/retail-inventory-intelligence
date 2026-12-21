@@ -1,0 +1,39 @@
+.frame {
+  margin: auto;
+  border: none;
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+.frame::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.frame.wide {
+  width: min(560px, calc(100% - 24px));
+}
+.frame.sheet {
+  width: min(460px, calc(100% - 24px));
+  padding: 0;
+  border-radius: var(--radius-xl);
+}
+.frame h2 {
+  font-size: var(--text-lg);
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frame[open] {
+    animation: enter 0.14s ease-out;
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

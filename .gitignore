@@ -5,3 +5,10 @@ __pycache__/
 .env*
 .local/
 .DS_Store
+
+web/node_modules/
+web/.next/
+web/*.tsbuildinfo
+output/
+.playwright-cli/
+web/next-env.d.ts

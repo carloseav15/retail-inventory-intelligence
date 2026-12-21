@@ -9,8 +9,8 @@ import pytest
 
 from app import main, rfid
 from inventory import ROOT, database
+from local_server import live_server
 from rfid_demo import initialize
-from smoke_api import live_server
 
 FULL = (ROOT / "examples/full.csv").read_bytes()
 SEARCH = (ROOT / "examples/search.csv").read_bytes()

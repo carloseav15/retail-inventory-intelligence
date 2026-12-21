@@ -152,3 +152,20 @@ def worklist(tools: Toolbox, params: Export):
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# Aggregate the same transitions as the weekly scorecard, only over visible cuts.
+TREND = """
+WITH cuts AS (
+    SELECT week_of FROM scan_sessions
+    WHERE store_id=%(store)s AND kind='full' AND week_of<=%(week)s
+    ORDER BY week_of DESC LIMIT 12
+)
+SELECT week_of, sum(greatest(pending,0)) AS short_units,
+       sum(greatest(-pending,0)) AS over_units, sum(variance_value) AS gross_value,
+       count(*) FILTER (WHERE transition='new') AS new_lines,
+       count(*) FILTER (WHERE transition='resolved') AS resolved_lines
+FROM reconciliation JOIN cuts USING(week_of)
+WHERE store_id=%(store)s
+GROUP BY week_of ORDER BY week_of
+"""

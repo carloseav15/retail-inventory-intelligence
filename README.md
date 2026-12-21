@@ -187,3 +187,31 @@ The model selects a single typed lookup. Direct SKU recovery uses a local invent
 The server uses direct function calls within FastAPI. A separate MCP service is deferred until another client needs tool discovery. Any future adapter must preserve per-request store authorization and keep imports outside the assistant.
 
 Run `uv run pytest -q` for offline provider tests, authorization, SQL and live loopback RFID checks. Run `uv run python smoke_api.py` against the annual dataset to compare the assistant to the existing reporting endpoints.
+
+## Inventory IQ web workspace (phase 6)
+
+Next.js and TypeScript provide a local read-only dashboard. Generate the annual dataset first, or use the RFID fixture described above. From the repository root with Node.js and npm installed:
+
+```sh
+npm --prefix web ci
+npm --prefix web run build
+uv run --locked python web_demo.py
+```
+
+Open [the annual dashboard](http://127.0.0.1:3100). The launcher starts FastAPI on a temporary loopback port and Next.js on the selected port. Use Ctrl+C to stop both. Add `--dev` for Next.js development. The default assistant uses local rules. To use model planning, configure the provider for FastAPI and pass `--model`.
+
+For the small RFID example, after importing both files, run the following in a second terminal:
+
+```sh
+uv run --locked python web_demo.py --dataset rfid --stores 1 --port 3101
+```
+
+Open [the RFID demo](http://127.0.0.1:3101). Select the January 19, 2026 week and check CHR-100 in Products, RFID sessions, Search queue and Reports. Ask the assistant how many CHR-100 units were recovered on 2026-01-19 and expand its evidence. The expected result is one recovered and one still missing.
+
+### Scope and verification
+
+- The sidebar covers overview, products, orders, RFID sessions, discrepancies, search queue, reports and assistant. Open the operator profile to inspect permitted stores. The store and date selectors drive weekly views. Orders show final status. For free-form assistant questions include the date explicitly to override the latest cut.
+- The trend chart compares new and resolved cases across up to twelve completed weeks. Case breakdown includes both open and resolved cases. Variance value is gross stock exposure, not a loss. Product history is limited to the selected cut and earlier. CSV downloads include the entire weekly search queue.
+- This is a single-user loopback demo. Everyone with access to the local web port shares the store scope selected at launch. No public deployment, login administration, or import writes are exposed. Next.js uses a temporary server-only read token. The assistant uses the same store permissions as the reports.
+- The interface adapts Matchinmo's modal, list/detail and style conventions and the order agent's question, suggestion and source inspection patterns. Neither existing app is a runtime dependency.
+- Use `npm --prefix web run check`, `npm --prefix web run build`, `uv run --locked pytest -q` and `uv run python smoke_api.py` for checks. Next.js generates next-env.d.ts on startup or build.
