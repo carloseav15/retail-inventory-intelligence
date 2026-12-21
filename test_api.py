@@ -176,3 +176,62 @@ async def test_multiple_stores(client):
     ).json()
     assert results["records"][0]["verified_units"] == 10
     assert (await client.get("/stores/2/sessions?kind=search")).json()["records"] == []
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "reconciliation",
+        "reconciliation/history/CHR-100",
+        "scorecard",
+        "search-queue",
+        "search-queue.csv",
+    ],
+)
+async def test_reconciliation_permissions(client, route):
+    assert (await client.get("/stores/2/" + route)).status_code == 403
+
+
+async def test_weekly_report(client):
+    import csv
+
+    base = "/stores/1/"
+    week = {"week_of": "2026-01-05"}
+    rows = (
+        await client.get(base + "reconciliation", params={**week, "limit": 100})
+    ).json()["records"]
+    assert len(rows) == 35
+    summary = (await client.get(base + "scorecard", params=week)).json()
+    assert summary["gross_units"] == sum(abs(r["pending"]) for r in rows)
+    assert summary["short_units"] + summary["over_units"] == summary["gross_units"]
+    assert summary["gross_value"] == sum(r["variance_value"] for r in rows)
+    assert summary["recovered_units"] == 1
+    queue = (
+        await client.get(base + "search-queue", params={**week, "limit": 100})
+    ).json()["records"]
+    assert queue == [r for r in rows if r["action"] == "search"]
+    assert queue and len(queue) == summary["search_lines"]
+    assert [r["priority"] for r in queue] == sorted(r["priority"] for r in queue)
+    exports = []
+    for lang in ["en", "es"]:
+        response = await client.get(
+            base + "search-queue.csv", params={**week, "language": lang}
+        )
+        assert response.headers["content-type"].startswith("text/csv")
+        exports.append(list(csv.reader(response.text.splitlines())))
+    assert exports[0][0] != exports[1][0] and exports[0][1:] == exports[1][1:]
+    assert [r[2] for r in exports[0][1:]] == [r["sku"] for r in queue]
+
+
+async def test_history(client):
+    base = "/stores/1/"
+    history = (await client.get(base + "reconciliation/history/chr-100?limit=2")).json()
+    assert history["next_offset"] == 2
+    assert history["records"][1]["resolution_evidence"] == "recount_or_mixed"
+    assert history["records"][1]["recovered_units"] == 0
+    data = (await client.get(base + "reconciliation?direction=over&min_weeks=3")).json()
+    assert any(r["sku"] == "TBL-200" for r in data["records"])
+    assert (await client.get(base + "scorecard?week_of=2026-01-06")).status_code == 404
+    assert (
+        await client.get(base + "reconciliation?direction=invalid")
+    ).status_code == 422

@@ -62,3 +62,66 @@ def test_rollback(conn):
         generate(conn, "retry", 1, 5, 2, 42)
     generate(conn, "retry", 1, 6, 2, 42)
     assert conn.execute("SELECT count(*) FROM products").fetchone() == (6,)
+
+
+def test_weekly_decisions(conn):
+    """Controlled fixture for changes that independent random snapshots cannot prove."""
+    from psycopg.rows import dict_row
+
+    from inventory import prepare_history
+
+    generate(conn, "decisions", 2, 6, 8, 42)
+    # Plain book changes, a reversal, two repeats, then a missing full count.
+    conn.execute("""
+        UPDATE inventory_snapshots SET on_hand=CASE week_of
+        WHEN '2026-01-12' THEN 12
+        WHEN '2026-01-19' THEN 10
+        WHEN '2026-01-26' THEN 9
+        ELSE 11 END
+        WHERE sku='CHR-100' AND store_id=1 AND week_of>'2026-01-05'
+    """)
+    conn.execute("""
+        DELETE FROM rfid_readings WHERE store_id=1 AND week_of='2026-02-16';
+        DELETE FROM scan_sessions WHERE store_id=1 AND week_of='2026-02-16';
+        DELETE FROM rfid_readings WHERE store_id=1 AND sku='LAN-400' AND week_of<'2026-01-19';
+        UPDATE inventory_snapshots SET on_hand=1 WHERE store_id=1 AND sku='LAN-400' AND week_of<'2026-01-19';
+        INSERT INTO rfid_readings VALUES (1,'2026-01-05','search','CHR-100',10);
+    """)
+    with conn.transaction():
+        prepare_history(conn, refresh=True)
+    with conn.cursor(row_factory=dict_row) as cur:
+        rows = cur.execute(
+            "SELECT * FROM reconciliation WHERE store_id=1 AND sku='CHR-100' ORDER BY week_of"
+        ).fetchall()
+        assert [r["transition"] for r in rows] == [
+            "balanced",
+            "new",
+            "resolved",
+            "new",
+            "reversed",
+            "repeated",
+            "baseline",
+        ]
+        assert (
+            rows[0]["recovered_units"] == 2
+            and rows[0]["resolution_evidence"] == "search_verified"
+        )
+        assert (
+            rows[2]["resolution_evidence"] == "book_changed"
+            and rows[2]["recovered_units"] == 0
+        )
+        assert rows[3]["action"] == "verify_surplus" and rows[3]["priority"] is None
+        assert rows[4]["priority"] == 1 and rows[5]["consecutive_weeks"] == 2
+        assert (
+            rows[-1]["previous_pending"] is None and rows[-1]["consecutive_weeks"] == 1
+        )
+        unseen = cur.execute(
+            "SELECT * FROM reconciliation WHERE store_id=1 AND sku='LAN-400' AND week_of='2026-01-12'"
+        ).fetchone()
+        assert unseen["action"] == "review_record" and unseen["priority"] is None
+        assert (
+            cur.execute(
+                "SELECT max(consecutive_weeks) AS streak FROM reconciliation WHERE store_id=2 AND sku='TBL-200'"
+            ).fetchone()["streak"]
+            == 8
+        )

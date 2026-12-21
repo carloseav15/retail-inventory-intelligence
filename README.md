@@ -84,3 +84,27 @@ The [toolbox](app/tools.py) adapts the order agent's search_orders and check_inv
 REST combines the book snapshot and physical evidence in one inventory request. Defer GraphQL until a client needs flexible cross-resource selection. The local bearer map is a demonstration mechanism. Revisit identity, secret management and least-privilege database roles before any network deployment.
 
 Run `uv run pytest -q` for isolated database and API tests. After generating the annual dataset, run `uv run python smoke_api.py` for a live HTTP check. It binds a temporary loopback port and shuts down on completion.
+
+## Weekly reconciliation (phase 3)
+
+Run the original generation command once for each existing dataset. It installs the [weekly evidence model](sql/reconciliation.sql) without replacing snapshots. The API reads precomputed counts. After a source change, run the same command with `--refresh-history` while the API is offline. A future importer must refresh the model after accepting a batch. The automatic install and explicit refresh do not update recorded stock.
+
+For example, in an authenticated session use these GET routes under `/stores/1`:
+
+| Route | Purpose |
+| --- | --- |
+| `/scorecard?week_of=2026-01-05` | Gross units, illustrative USD values, recoveries and lines by transition and action. Returns 404 for a missing count. |
+| `/reconciliation?direction=short&min_weeks=3` | Persistent shortages. Also accepts week_of, sku, transition and action. |
+| `/reconciliation?action=review_record` | Shortages with no observations of that SKU in this store up to the selected cut. |
+| `/reconciliation/history/CHR-100` | Historical evidence for one product, newest first. |
+| `/search-queue` | Paginated physical searches only. |
+| `/search-queue.csv?language=es` | All search rows with Spanish headings. English is the default. |
+
+Except for history, omit week_of to select the latest completed store count. Lists support limit and offset. The CSV includes the whole selected week.
+
+### How to read a decision
+
+- A positive gap is short, a negative gap is over. The report adds absolute values so opposite differences never cancel. Value is exposure at the synthetic unit price, not a loss.
+- Compare the same store and SKU exactly seven days apart. A nonzero gap without a preceding count is a baseline. After balance it is new. A continuing sign is repeated and a changed sign is reversed. Missing weeks break streaks. A balanced SKU after a discrepancy is resolved.
+- Only newly verified units within the same week's follow-up search count as recovered, capped at the initial shortage. A later balanced count alone proves no physical recovery. If only the book quantity changed, the label is book_changed. This does not establish why the book changed. Other cross-week closures are recount_or_mixed. No movements, damaged-tag states or individual unit expectations are inferred.
+- A never-observed SKU shortage goes to record review. Surpluses require verification. Remaining shortages enter the physical queue. Demo priorities are P1 for reversals or at least three consecutive weeks, P2 for two weeks or partial recovery, P3 otherwise. Within priority, sort by descending exposure, descending streak and then SKU. These rules are illustrative.

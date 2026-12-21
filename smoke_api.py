@@ -39,6 +39,9 @@ def main():
                 c.headers["Authorization"] = f"Bearer {token}"
                 assert c.get("/stores/2/orders").status_code == 403
                 for path in [
+                    "reconciliation?week_of=2026-01-05&sku=CHR-100",
+                    "reconciliation/history/TBL-200",
+                    "search-queue",
                     "products",
                     "inventory",
                     "orders",
@@ -50,6 +53,15 @@ def main():
                     response.raise_for_status()
                     data = response.json()
                     assert data["records"]
+                    if path.startswith("reconciliation?"):
+                        assert data["records"][0]["recovered_units"] == 1
+                    if path.startswith("reconciliation/history"):
+                        assert data["records"][0]["consecutive_weeks"] == 52
+                    if path == "search-queue":
+                        assert all(
+                            r["action"] == "search" and r["pending"] > 0
+                            for r in data["records"]
+                        )
                     if path == "inventory":
                         assert data["total_matches"] == 10000
                     if path.startswith("inventory?"):
@@ -66,6 +78,14 @@ def main():
                         round(response.elapsed.total_seconds() * 1000, 1),
                         "ms",
                     )
+                score = c.get("/stores/1/scorecard").raise_for_status().json()
+                assert score["products"] == 10000
+                for lang in ("en", "es"):
+                    export = c.get(
+                        "/stores/1/search-queue.csv", params={"language": lang}
+                    ).raise_for_status()
+                    assert len(export.text.splitlines()) == 1 + score["search_lines"]
+                print("Annual store 1, final week:", score)
         finally:
             server.should_exit = True
             thread.join(timeout=10)

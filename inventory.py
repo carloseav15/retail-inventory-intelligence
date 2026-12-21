@@ -27,7 +27,21 @@ def database(path):
         yield conn
 
 
-def generate(conn, schema, stores, products, weeks, seed):
+def prepare_history(conn, *, refresh=False):
+    """Install the read model in the selected dataset, including phase 1 datasets."""
+    exists = conn.execute("SELECT to_regclass('weekly_evidence')").fetchone()[0]
+    if exists and not refresh:
+        return
+    # Bulk loads can finish before autovacuum collects the first planner statistics.
+    conn.execute("ANALYZE inventory_snapshots, scan_sessions, rfid_readings")
+    if exists:
+        conn.execute("REFRESH MATERIALIZED VIEW weekly_evidence")
+    else:
+        conn.execute((ROOT / "sql/reconciliation.sql").read_text())
+    conn.execute("ANALYZE weekly_evidence")
+
+
+def generate(conn, schema, stores, products, weeks, seed, *, refresh=False):
     config = (stores, products, weeks, seed)
     name = sql.Identifier(schema)
     with conn.transaction():
@@ -45,6 +59,7 @@ def generate(conn, schema, stores, products, weeks, seed):
                 raise ValueError(
                     "Dataset parameters differ. Choose a new --dataset name."
                 )
+            prepare_history(conn, refresh=refresh)
             return
         conn.execute((ROOT / "sql/schema.sql").read_text())
         conn.execute(
@@ -57,10 +72,12 @@ def generate(conn, schema, stores, products, weeks, seed):
                 [(sku, title, 25 + i * 10) for i, (sku, title) in enumerate(PRODUCTS)],
             )
         conn.execute((ROOT / "sql/generate.sql").read_text())
+        prepare_history(conn)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh-history", action="store_true")
     parser.add_argument("--dataset", default="sample")
     for key, default in [("stores", 2), ("products", 100), ("weeks", 8), ("seed", 42)]:
         parser.add_argument("--" + key, type=int, default=default)
@@ -73,7 +90,15 @@ def main():
         parser.error("Use a short identifier as dataset name.")
     schema = "demo_" + args.dataset
     with database(ROOT / ".local/db") as conn:
-        generate(conn, schema, args.stores, args.products, args.weeks, args.seed)
+        generate(
+            conn,
+            schema,
+            args.stores,
+            args.products,
+            args.weeks,
+            args.seed,
+            refresh=args.refresh_history,
+        )
         print("Dataset:", schema)
         for table in [
             "stores",
@@ -83,6 +108,7 @@ def main():
             "scan_sessions",
             "rfid_tags",
             "rfid_readings",
+            "weekly_evidence",
         ]:
             print(
                 table,

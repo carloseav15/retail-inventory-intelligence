@@ -7,7 +7,7 @@ from typing import Annotated
 
 import pgserver
 import psycopg
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import sql
@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, PositiveInt, TypeAdapter, ValidationError
 
 from inventory import ROOT
 
+from . import reconciliation as recon
 from .tools import (
     MAX_RECORDS,
     Catalog,
@@ -62,9 +63,12 @@ async def lifespan(app):
     app.state.schema = "demo_" + dataset
     with psycopg.connect(app.state.uri) as conn:
         if not conn.execute(
-            "SELECT 1 FROM pg_namespace WHERE nspname=%s", (app.state.schema,)
+            "SELECT 1 FROM pg_matviews WHERE schemaname=%s AND matviewname='weekly_evidence'",
+            (app.state.schema,),
         ).fetchone():
-            raise RuntimeError("Generate the selected dataset with inventory.py first")
+            raise RuntimeError(
+                "Run inventory.py with the selected dataset parameters to install weekly evidence"
+            )
     yield
 
 
@@ -196,6 +200,59 @@ def sessions(tools: Tools, params: Annotated[SessionPage, Query()]):
 def readings(tools: Tools, params: Annotated[ReadingPage, Query()]):
     """Individual observations for a specified week. A tag can occur in both sessions."""
     return page(tools, params, Readings)
+
+
+class ReconciliationPage(recon.Filters, Pagination):
+    pass
+
+
+class QueuePage(recon.Cut, Pagination):
+    pass
+
+
+def report_page(tools, query, params):
+    return recon.listing(
+        tools,
+        query,
+        params.model_dump(exclude={"limit", "offset"}),
+        params.limit,
+        params.offset,
+    )
+
+
+@router.get("/reconciliation")
+def reconciliation(tools: Tools, params: Annotated[ReconciliationPage, Query()]):
+    """Compare a full count with the preceding week. Defaults to latest completed cut."""
+    return report_page(tools, recon.DETAILS, params)
+
+
+@router.get("/reconciliation/history/{sku}")
+def history(tools: Tools, sku: str, params: Annotated[Pagination, Query()]):
+    """Trace one SKU across all completed cuts, most recent first."""
+    return recon.listing(
+        tools, recon.HISTORY, {"sku": sku}, params.limit, params.offset
+    )
+
+
+@router.get("/scorecard")
+def scorecard(tools: Tools, params: Annotated[recon.Cut, Query()]):
+    """Weekly gross discrepancies and recovery evidence, never a net loss estimate."""
+    reports = recon.rows(tools, recon.SUMMARY, week_of=params.week_of)
+    if not reports:
+        raise HTTPException(404, "No completed count for this week")
+    return reports[0]
+
+
+@router.get("/search-queue")
+def search_queue(tools: Tools, params: Annotated[QueuePage, Query()]):
+    """Prioritized physical searches only, excluding record reviews and surpluses."""
+    return report_page(tools, recon.QUEUE, params)
+
+
+@router.get("/search-queue.csv", response_class=Response)
+def export_search_queue(tools: Tools, params: Annotated[recon.Export, Query()]):
+    """Download the entire worklist in English or Spanish."""
+    return recon.worklist(tools, params)
 
 
 app.include_router(router)
