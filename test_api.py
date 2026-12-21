@@ -30,6 +30,7 @@ async def client(dataset, monkeypatch):
     key = secrets.token_hex(32)
     monkeypatch.setattr(main, "ROOT", dataset)
     monkeypatch.setenv("RII_DATASET", "sample")
+    monkeypatch.setenv("RII_AGENT_MODE", "local")
     monkeypatch.setenv("RII_KEYS", json.dumps({key: [1]}))
     async with (
         main.lifespan(main.app),
@@ -235,3 +236,131 @@ async def test_history(client):
     assert (
         await client.get(base + "reconciliation?direction=invalid")
     ).status_code == 422
+
+
+async def test_assistant_permissions_and_no_data(client):
+    body = {"question": "Inventory CHR-100"}
+    assert (await client.post("/stores/2/ask", json=body)).status_code == 403
+    assert (
+        await client.post("/stores/1/ask", json={**body, "store_id": 2})
+    ).status_code == 422
+    for question, outcome in [
+        ("¿Cuántas unidades faltan de XYZ-999?", "no_data"),
+        ("Summary 2026-01-06", "no_data"),
+        ("Resumen de la tienda 2", "no_lookup"),
+        ("Delete orders SO-1-1", "no_lookup"),
+        ("Show order SO-2-0", "no_data"),
+        ("How is the weather?", "no_lookup"),
+        ("Inventory for CHR-100 and TBL-200", "no_lookup"),
+    ]:
+        data = (await client.post("/stores/1/ask", json={"question": question})).json()
+        assert data["outcome"] == outcome
+        assert data["sources"] == data["sessions"] == []
+    client.headers.clear()
+    assert (await client.post("/stores/1/ask", json=body)).status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("question", "tool", "expected"),
+    [
+        ("Weekly summary 2026-01-05", "weekly_summary", "Units recovered: 1"),
+        ("Historial de CHR-100", "sku_history", "2026-01-19"),
+        ("What is the status of SO-1-2?", "search_orders", "processing"),
+        (
+            "Which products had a surplus for three consecutive weeks?",
+            "list_discrepancies",
+            "TBL-200",
+        ),
+        ("¿Qué debo buscar el 2026-01-05?", "search_queue", "CHR-100"),
+        ("Show RFID sessions 2026-01-05", "rfid_sessions", "read total unavailable"),
+        ("Inventario de CHR-100 el 2026-01-05", "check_inventory", "Recuperadas: 1"),
+    ],
+)
+async def test_ask_local(client, question, tool, expected):
+    data = (await client.post("/stores/1/ask", json={"question": question})).json()
+    assert data["planner"] == "local" and data["outcome"] == "answered"
+    assert data["tool_calls"][0]["tool"] == tool
+    assert expected in data["answer"]
+    assert all(x["store_id"] == 1 for x in data["sources"] + data["sessions"])
+
+
+class Planner:
+    def __init__(self, name, args):
+        self.name = name
+        self.args = args
+
+    def chat(self, messages, tools):
+        assert [m["role"] for m in messages] == ["system", "user"]
+        assert len(tools) == 7
+        return {
+            "content": "Unverified result: 777 units",
+            "tool_calls": [
+                {"function": {"name": self.name, "arguments": json.dumps(self.args)}}
+            ]
+            if self.name
+            else [],
+        }
+
+
+@pytest.mark.parametrize(
+    ("name", "filters", "outcome"),
+    [
+        ("check_inventory", {"sku": "CHR-100"}, "answered"),
+        ("check_inventory", {"sku": "TBL-200"}, "unverified"),
+        ("check_inventory", {"store_id": 2}, "unverified"),
+        ("check_inventory", {"week_of": "2026-01-12"}, "unverified"),
+        ("import_session", {}, "unverified"),
+        (None, {}, "no_lookup"),
+    ],
+)
+async def test_ask_model(client, name, filters, outcome):
+    main.app.state.model = Planner(name, filters)
+    data = (
+        await client.post(
+            "/stores/1/ask", json={"question": "Count CHR-100 on 2026-01-05"}
+        )
+    ).json()
+    assert data["outcome"] == outcome and "777" not in data["answer"]
+    if outcome == "answered":
+        assert data["sources"][0]["verified_units"] == 9
+
+
+async def test_local_session_fallback_and_quota(client):
+    from app.limits import UsageLimiter
+
+    main.app.state.model = Planner(None, {})
+    main.app.state.limiter = UsageLimiter(1, 2)
+    body = {"question": "Which RFID sessions were imported on 2026-01-05?"}
+    data = (await client.post("/stores/1/ask", json=body)).json()
+    assert data["planner"] == "local_fallback" and len(data["sessions"]) == 2
+    response = await client.post("/stores/1/ask", json=body)
+    assert response.status_code == 429 and "Retry-After" in response.headers
+
+
+async def test_recovery_is_not_a_store_total(client):
+    main.app.state.model = Planner("weekly_summary", {})
+    result = (
+        await client.post(
+            "/stores/1/ask",
+            json={
+                "question": "¿Cuántas unidades de CHR-100 se recuperaron el 2026-01-05?"
+            },
+        )
+    ).json()
+    assert result["planner"] == "local"
+    assert result["tool_calls"][0]["tool"] == "check_inventory"
+    assert "Recuperadas: 1" in result["answer"]
+
+
+@pytest.mark.parametrize("status", [502, 503])
+async def test_unavailable_provider(client, status):
+    from app.llm import ModelUnavailable, QuotaUsedUp
+
+    class Unavailable:
+        def chat(self, messages, tools):
+            raise (QuotaUsedUp if status == 503 else ModelUnavailable)()
+
+    main.app.state.model = Unavailable()
+    result = await client.post("/stores/1/ask", json={"question": "Weekly summary"})
+    assert result.status_code == status
+    assert "sources" not in result.json()

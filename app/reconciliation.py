@@ -36,9 +36,8 @@ WHERE store_id=%(store)s AND week_of=coalesce(%(week_of)s::date,
     (SELECT max(week_of) FROM weekly_evidence WHERE store_id=%(store)s))
 """
 RANK = " ORDER BY priority NULLS LAST, variance_value DESC, consecutive_weeks DESC, sku"
-DETAILS = (
-    "SELECT * "
-    + CUT
+DETAIL_ROWS = (
+    CUT
     + """
  AND (%(sku)s::text IS NULL OR sku=upper(%(sku)s))
  AND (%(direction)s::text IS NULL OR direction=%(direction)s)
@@ -49,6 +48,7 @@ DETAILS = (
     + RANK
 )
 
+DETAILS = "SELECT * " + DETAIL_ROWS
 SUMMARY = (
     """
 SELECT store_id, week_of, count(*) AS products,
@@ -73,7 +73,8 @@ SELECT store_id, week_of, count(*) AS products,
     + " GROUP BY store_id,week_of"
 )
 
-QUEUE = "SELECT * " + CUT + " AND action='search'" + RANK
+QUEUE_ROWS = CUT + " AND action='search'" + RANK
+QUEUE = "SELECT * " + QUEUE_ROWS
 HISTORY = """
 SELECT * FROM reconciliation WHERE store_id=%(store)s AND sku=upper(%(sku)s)
 ORDER BY week_of DESC

@@ -37,7 +37,9 @@ def live_server():
 
 def main():
     token = secrets.token_hex(32)
-    os.environ.update(RII_DATASET="annual", RII_KEYS=json.dumps({token: [1]}))
+    os.environ.update(
+        RII_AGENT_MODE="local", RII_DATASET="annual", RII_KEYS=json.dumps({token: [1]})
+    )
     with (
         live_server() as url,
         httpx.Client(
@@ -92,6 +94,24 @@ def main():
             )
         score = c.get("/stores/1/scorecard").raise_for_status().json()
         assert score["products"] == 10000
+
+        def ask(question):
+            return (
+                c.post("/stores/1/ask", json={"question": question})
+                .raise_for_status()
+                .json()
+            )
+
+        assert ask("Weekly summary")["sources"] == [score]
+        queue = ask("What should I search for?")
+        assert (
+            queue["truncated"]
+            and queue["tool_calls"][0]["matches"] == score["search_lines"]
+        )
+        assert queue["sources"] == c.get("/stores/1/search-queue").json()["records"]
+        history = ask("Historial de TBL-200")
+        assert len(history["sources"]) == 52 and len(history["sessions"]) == 53
+        print("Assistant verified: weekly summary, search queue and 52 historical cuts")
         for lang in ("en", "es"):
             export = c.get(
                 "/stores/1/search-queue.csv", params={"language": lang}

@@ -149,3 +149,41 @@ curl -fsS -H "Authorization: Bearer $IMPORT_TOKEN" -H 'Content-Type: text/csv' \
 ```
 
 Uploads are disabled without the import mapping. Read keys cannot upload. Import keys cannot read. Scope is checked against the route and file. Invalid files return 422 and conflicting sessions return 409. Stop the server and unset both token variables and mappings after use. The integration suite exercises live loopback HTTP, concurrent replay and refresh rollback. No external reader is required.
+
+## Ask the inventory assistant (phase 5)
+
+The assistant adapts the [order agent](https://github.com/carloseav15/order-inventory-agent) to store-scoped PostgreSQL. It accepts one question at a time in English or Spanish. It has no write tools. Run the RFID example above through the search import, then start the API with `RII_DATASET=rfid` and your read token. The default `RII_AGENT_MODE=local` uses keyword rules and makes no provider requests.
+
+```sh
+curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"question":"How many CHR-100 units were recovered on 2026-01-19?"}' \
+  http://127.0.0.1:8000/stores/1/ask
+```
+
+The two RFID sessions confirm eight units in the full count and one additional unit in the follow-up, leaving one pending. The two reserved units affect commercial availability only.
+
+| Example | Read-only lookup |
+| --- | --- |
+| What is the status of SO-1-1? | search_orders |
+| Inventory for CHR-100 on 2026-01-19 | check_inventory |
+| Show the count history of CHR-100 | sku_history |
+| Weekly summary for 2026-01-19 | weekly_summary |
+| Which items had a surplus for two consecutive weeks on 2026-01-12? | list_discrepancies |
+| What should I search for first? | search_queue |
+| Which RFID sessions were imported on 2026-01-19? | rfid_sessions |
+
+Use one store, at most one product or order code and one exact ISO weekly cut. Without a date, weekly queries use the latest cut. SKU history returns up to 52 completed weeks. Orders reflect the scenario's final status. Multi-store comparisons, arbitrary date ranges and monthly totals are outside this version. Set the optional JSON field `language` to `en` or `es` to override language detection.
+
+### Model planning and evidence
+
+Set `RII_AGENT_MODE=model` and supply `GROQ_API_KEY` through your local environment before startup for model-based routing. The optional watsonx adapter uses `uv sync --extra watsonx`, `LLM_PROVIDER=watsonx`, `WATSONX_API_KEY` and `WATSONX_PROJECT_ID`. Only Groq has been exercised with a live provider. Use synthetic questions only. The provider sees the question, instructions and tool schemas, never database rows or authorization headers. No provider key is needed for tests. In model mode the per-process limits default to 15 questions per visitor IP per hour and 60 per day. The counters reset on restart.
+
+The model selects a single typed lookup. Direct SKU recovery uses a local inventory query. Session questions can fall back to local routing if the model returns no call. Responses expose the actual planner. SQL results and deterministic formatting supply the numbers. Check the returned filters to confirm how a question was interpreted. The server validates explicit SKU, order and date references and binds every query to the authorized store. Each answer uses a single read-only database snapshot.
+
+- `outcome` distinguishes answered, no_data, no_lookup and unverified. Missing evidence never implies a zero count.
+- `tool_calls` lists the lookup, filters and total matches. The answer previews up to five rows. `sources` contains up to 20 rows or 52 historical cuts. `truncated` indicates more rows than returned.
+- `sessions` identifies the store, cut and session kind, plus the import ID and read total when available. Generated sessions have no raw read total. A session covers the whole store, so its tag count is not a single product's verified count.
+
+The server uses direct function calls within FastAPI. A separate MCP service is deferred until another client needs tool discovery. Any future adapter must preserve per-request store authorization and keep imports outside the assistant.
+
+Run `uv run pytest -q` for offline provider tests, authorization, SQL and live loopback RFID checks. Run `uv run python smoke_api.py` against the annual dataset to compare the assistant to the existing reporting endpoints.

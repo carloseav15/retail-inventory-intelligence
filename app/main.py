@@ -19,6 +19,11 @@ from inventory import ROOT
 
 from . import reconciliation as recon
 from . import rfid
+from .agent import Agent, AgentAnswer, Question
+from .agent_tools import AssistantTools
+from .config import Settings
+from .limits import LimitReached, UsageLimiter
+from .llm import ModelUnavailable, QuotaUsedUp, connect
 from .tools import (
     MAX_RECORDS,
     Catalog,
@@ -54,6 +59,18 @@ def load_access(variable="RII_KEYS"):
 @asynccontextmanager
 async def lifespan(app):
     app.state.keys = load_access()
+    settings = Settings()
+    app.state.model = None
+    app.state.limiter = UsageLimiter(
+        settings.questions_per_visitor_hour, settings.questions_per_day
+    )
+    if settings.rii_agent_mode == "model":
+        if settings.missing_credentials:
+            raise RuntimeError(
+                "Missing assistant credentials: "
+                + ", ".join(settings.missing_credentials)
+            )
+        app.state.model = connect(settings)
     app.state.import_keys = (
         load_access("RII_IMPORT_KEYS") if "RII_IMPORT_KEYS" in os.environ else {}
     )
@@ -101,6 +118,7 @@ def authorized_stores(
 def connection(request: Request):
     state = request.app.state
     with psycopg.connect(state.uri, row_factory=dict_row, connect_timeout=3) as conn:
+        conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
         conn.read_only = True
         conn.execute(
             sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(state.schema))
@@ -344,6 +362,26 @@ async def upload(
         raise HTTPException(409, str(error)) from error
     except rfid.InvalidBatch as error:
         raise HTTPException(422, str(error)) from error
+
+
+@router.post("/ask")
+def ask(body: Question, tools: Tools, request: Request) -> AgentAnswer:
+    """Answer a store-scoped question with database records and session evidence."""
+    state = request.app.state
+    if not state.import_ready:
+        raise HTTPException(503, "Run the dataset generator to install RFID tables")
+    try:
+        if state.model is not None:
+            state.limiter.count(request.client.host if request.client else "local")
+        return Agent(state.model, AssistantTools(tools.conn, tools.store_id)).ask(body)
+    except LimitReached as limit:
+        raise HTTPException(
+            429, str(limit), headers={"Retry-After": str(limit.retry_after)}
+        ) from limit
+    except QuotaUsedUp as exc:
+        raise HTTPException(503, "Model quota unavailable") from exc
+    except ModelUnavailable as exc:
+        raise HTTPException(502, "Model unavailable") from exc
 
 
 app.include_router(router)

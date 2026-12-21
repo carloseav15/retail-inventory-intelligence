@@ -162,3 +162,57 @@ async def round_trip(reader, writer, server):
             item["verified_units"],
             item["pending"],
         ) == (10, 8, 9, 1)
+
+
+def test_assistant_uses_imported_sessions(tmp_path, monkeypatch):
+    with database(tmp_path / ".local/db") as conn:
+        initialize(conn)
+        rfid.import_session(conn, FULL, 1)
+        rfid.import_session(conn, SEARCH, 1)
+        conn.commit()
+        reader = secrets.token_hex(24)
+        monkeypatch.setattr(main, "ROOT", tmp_path)
+        monkeypatch.setenv("RII_DATASET", "rfid")
+        monkeypatch.setenv("RII_AGENT_MODE", "local")
+        monkeypatch.setenv("RII_KEYS", json.dumps({reader: [1]}))
+        with (
+            live_server() as server,
+            httpx.Client(
+                base_url=server,
+                headers={"Authorization": f"Bearer {reader}"},
+                trust_env=False,
+            ) as client,
+        ):
+            reply = (
+                client.post(
+                    "/stores/1/ask",
+                    json={
+                        "question": "¿Cuántas unidades de CHR‑100 faltan el 2026-01-19?"
+                    },
+                )
+                .raise_for_status()
+                .json()
+            )
+            assert reply["outcome"] == "answered"
+            assert {x["session_id"] for x in reply["sessions"]} == {
+                "DEMO-FULL-01",
+                "DEMO-SEARCH-01",
+            }
+            assert "Pendientes: 1" in reply["answer"]
+            (source,) = reply["sources"]
+            assert (
+                tuple(
+                    source[k]
+                    for k in ("on_hand", "initial_units", "verified_units", "pending")
+                )
+                == conn.execute(
+                    "SELECT on_hand,initial_units,verified_units,pending FROM count_evidence WHERE week_of=%s AND sku='CHR-100' AND store_id=1",
+                    (CUT,),
+                ).fetchone()
+                == (10, 8, 9, 1)
+            )
+            scans = client.post(
+                "/stores/1/ask",
+                json={"question": "Which RFID sessions were imported on 2026-01-19?"},
+            ).json()
+            assert [x["total_reads"] for x in scans["sources"]] == [27, 9]
