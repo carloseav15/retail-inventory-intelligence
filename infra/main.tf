@@ -91,15 +91,15 @@ resource "aws_s3_bucket_public_access_block" "reports" {
   restrict_public_buckets = true
 }
 resource "aws_ecr_repository" "worker" {
-  name                 = "inventory-iq-pilot"
+  name                 = "inventory-iq-${aws_vpc.demo.id}"
   image_tag_mutability = "IMMUTABLE"
 }
 resource "aws_cloudwatch_log_group" "worker" {
-  name              = "/ecs/inventory-iq-pilot"
+  name              = "/ecs/inventory-iq-${aws_vpc.demo.id}"
   retention_in_days = 3
 }
 resource "aws_cloudwatch_metric_alarm" "db" {
-  alarm_name          = "inventory-iq-pilot-db-cpu"
+  alarm_name          = "inventory-iq-${aws_vpc.demo.id}-db-cpu"
   namespace           = "AWS/RDS"
   metric_name         = "CPUUtilization"
   dimensions          = { DBInstanceIdentifier = aws_db_instance.demo.identifier }
@@ -110,7 +110,7 @@ resource "aws_cloudwatch_metric_alarm" "db" {
   period              = 300
   treat_missing_data  = "notBreaching"
 }
-resource "aws_ecs_cluster" "pilot" { name = "inventory-iq-pilot" }
+resource "aws_ecs_cluster" "pilot" { name = "inventory-iq-${aws_vpc.demo.id}" }
 locals {
   trust = jsonencode({
     Version   = "2012-10-17"
@@ -145,7 +145,7 @@ resource "aws_iam_role_policy" "job" {
   })
 }
 resource "aws_ecs_task_definition" "job" {
-  family                   = "inventory-iq-pilot"
+  family                   = "inventory-iq-${aws_vpc.demo.id}"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "512"
@@ -177,6 +177,10 @@ resource "aws_ecs_task_definition" "job" {
 }
 output "pilot" {
   value = {
+    vpc            = aws_vpc.demo.id
+    database       = aws_db_instance.demo.identifier
+    alarm          = aws_cloudwatch_metric_alarm.db.alarm_name
+    log_group      = aws_cloudwatch_log_group.worker.name
     hours          = var.pilot_hours
     cluster        = aws_ecs_cluster.pilot.name
     task           = aws_ecs_task_definition.job.arn

@@ -42,3 +42,11 @@ US East (N. Virginia), USD on demand, 730 hours per month, estimate dated 2026-1
 3. The one-off bootstrap uses the RDS-managed database owner secret to create synthetic fixtures in its dedicated database. It checks the 10/8/9/1 result, writes only reports/rfid.json to the private bucket and exits. The job role cannot list or read objects. Inspect its exit status, CloudWatch logs and the object with an operator role. Repeat to verify idempotence.
 4. Verify the CPU alarm changes state using a controlled alarm test. It has no notification subscription. Test recovery by restoring to an isolated temporary database and comparing the evidence. Record the outcome and remove the restore instance and temporary snapshots.
 5. Stop outstanding tasks. Remove only the pilot report and pilot image after review. Their stores reject deletion while nonempty. Review the destroy plan and destroy only this disposable stack. RDS intentionally skips the final snapshot for synthetic data. Verify database, snapshots, secrets, log group, alarm, roles, VPC, ECR and bucket removal. Review billing after usage posts.
+
+## Pilot preflight and evidence
+
+From the repository root, run `uv run --locked --extra aws python -m infra.rehearse` to execute the real task entrypoint twice against disposable PostgreSQL. Botocore intercepts both S3 writes and checks the exact payload offline. This test cannot establish AWS access or billing.
+
+For the approved trial the intended AWS spend is at most USD 1. The four-hour estimate is USD 0.16 before variable charges. Keep the run attended. Review access to delete resources as well as provision them. Do not leave a deployment waiting for a login, a decision or the next session.
+
+The VPC ID scopes the pilot cluster, task family, repository, log group and alarm. Record the Terraform outputs privately before cleanup. Compare the account and region with the originals, inspect the destroy plan, and check the named resources directly after destroying. Confirm the absence of retained RDS snapshots, restore instances, running tasks, chargeable IPs, log groups and secrets. A clean Terraform state alone does not verify the bill. Record elapsed times, actual test results and delayed cost data separately. Never put credentials, authentication links or state in the evidence.
