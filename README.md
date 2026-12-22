@@ -172,7 +172,7 @@ The two RFID sessions confirm eight units in the full count and one additional u
 | What should I search for first? | search_queue |
 | Which RFID sessions were imported on 2026-01-19? | rfid_sessions |
 
-Use one store, at most one product or order code and one exact ISO weekly cut. Without a date, weekly queries use the latest cut. SKU history returns up to 52 completed weeks. Orders reflect the scenario's final status. Multi-store comparisons, arbitrary date ranges and monthly totals are outside this version. Set the optional JSON field `language` to `en` or `es` to override language detection.
+Use one store, at most one product or order code and one exact ISO weekly cut. Without a date in the question, weekly queries use the optional JSON field `selected_week` (YYYY-MM-DD) or the latest cut. A date limits SKU history to that week and earlier. SKU history returns up to 52 completed weeks. Orders reflect the scenario's final status. Multi-store comparisons, arbitrary date ranges and monthly totals are outside this version. Set the optional JSON field `language` to `en` or `es` to override language detection.
 
 ### Model planning and evidence
 
@@ -210,7 +210,7 @@ Open [the RFID demo](http://127.0.0.1:3101). Select the January 19, 2026 week an
 
 ### Scope and verification
 
-- The sidebar covers overview, products, orders, RFID sessions, discrepancies, search queue, reports and assistant. Open the operator profile to inspect permitted stores. The store and date selectors drive weekly views. Orders show final status. For free-form assistant questions include the date explicitly to override the latest cut.
+- The sidebar covers overview, products, orders, RFID sessions, discrepancies, search queue, reports and assistant. Open the operator profile to inspect permitted stores. The store and date selectors drive weekly views. Orders show final status. The assistant uses the selected week for counts and as the cutoff for SKU history. An explicit YYYY-MM-DD date overrides it.
 - The trend chart compares new and resolved cases across up to twelve completed weeks. Case breakdown includes both open and resolved cases. Variance value is gross stock exposure, not a loss. Product history is limited to the selected cut and earlier. CSV downloads include the entire weekly search queue.
 - This is a single-user loopback demo. Everyone with access to the local web port shares the store scope selected at launch. No public deployment, login administration, or import writes are exposed. Next.js uses a temporary server-only read token. The assistant uses the same store permissions as the reports.
 - The interface adapts Matchinmo's modal, list/detail and style conventions and the order agent's question, suggestion and source inspection patterns. Neither existing app is a runtime dependency.
@@ -227,3 +227,5 @@ Run `uv run --locked python mobile_demo.py` on macOS for the [offline RFID walkt
 ## Containers and infrastructure
 
 Run `bash checks.sh` for local CI including an isolated Docker restore and mocked Terraform tests. The [infrastructure guide](infra/README.md) covers prerequisites, pricing assumptions and shutdown. AWS provisioning is separate from CI.
+
+See the [Phase 10 audit](AUDIT.md) for verified results, remaining platform checks and reproducible cross-checks.

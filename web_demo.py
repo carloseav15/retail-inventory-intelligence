@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import secrets
+import signal
 import subprocess
 
 from inventory import ROOT
@@ -32,22 +33,30 @@ def main():
             if k in {"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM"}
         }
         env.update(RII_API_URL=url, RII_WEB_TOKEN=token, NEXT_TELEMETRY_DISABLED="1")
-        try:
-            subprocess.run(
-                [
-                    "npm",
-                    "run",
-                    "dev" if args.dev else "start",
-                    "--",
-                    "-p",
-                    str(args.port),
-                ],
-                cwd=ROOT / "web",
-                env=env,
-                check=True,
-            )
-        except KeyboardInterrupt:
-            pass
+        # Own the whole process group so stopping the launcher also stops
+        # Next.js workers, including when the signal only reaches Python.
+        command = [
+            "node",
+            "node_modules/next/dist/bin/next",
+            "dev" if args.dev else "start",
+            "--hostname",
+            "127.0.0.1",
+            "-p",
+            str(args.port),
+        ]
+        with subprocess.Popen(
+            command, cwd=ROOT / "web", env=env, start_new_session=True
+        ) as server:
+            try:
+                if server.wait():
+                    raise subprocess.CalledProcessError(server.returncode, command)
+            except KeyboardInterrupt:
+                if server.poll() is None:
+                    os.killpg(server.pid, signal.SIGTERM)
+                    try:
+                        server.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(server.pid, signal.SIGKILL)
 
 
 if __name__ == "__main__":

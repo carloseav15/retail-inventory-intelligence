@@ -3,6 +3,7 @@
 import json
 import re
 import unicodedata
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -23,6 +24,7 @@ Never invent identifiers or use a store argument. Do not return multiple tool ca
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     question: str = Field(min_length=3, max_length=500)
+    selected_week: date | None = None
     language: Literal["en", "es"] | None = None
 
 
@@ -280,6 +282,10 @@ class Agent:
                     raise ToolError("Unverified identifier or date")
                 if expected:
                     args[key] = expected
+            # Apply the UI default only after verifying planner-supplied dates.
+            if body.selected_week and not week and name != "search_orders":
+                week = body.selected_week.isoformat()
+                args["week_of"] = week
             streak = re.search(
                 r"\b(\d+|three|tres|two|dos)\s+(?:consecutive )?(?:weeks|semanas)", q
             )

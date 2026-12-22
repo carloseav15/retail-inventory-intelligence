@@ -28,7 +28,7 @@ export function Assistant({ ctx }: { ctx: Context }) {
       const reply = await read<Reply>(ctx.base + "ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, selected_week: ctx.week }),
       });
       set([{ question, reply }, ...log]);
       edit("");
@@ -45,8 +45,8 @@ export function Assistant({ ctx }: { ctx: Context }) {
       </span>
       <h2>Ask about your inventory</h2>
       <p className="sub">
-        Use English or Spanish. Include {ctx.week} for the selected week.
-        Undated questions use the latest count.
+        Ask in English or Spanish. Counts use {ctx.week} unless you specify another
+        date. Orders show their final status.
       </p>
       <form
         className="ask"

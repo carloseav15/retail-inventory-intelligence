@@ -1,5 +1,6 @@
 """Validate report definitions using Microsoft's published PBIR JSON schemas."""
 
+import argparse
 import base64
 import json
 import re
@@ -10,7 +11,7 @@ import requests
 from jsonschema import Draft7Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT7
-from report import BASE, HERE, MODEL, PROJECT
+from report import BASE, FIELDS, HERE, MODEL, PROJECT
 
 
 @lru_cache
@@ -22,7 +23,7 @@ def fetch(uri):
     return Resource.from_contents(response.json(), default_specification=DRAFT7)
 
 
-def check_bundle():
+def check_bundle(compare_db=False):
     (table,) = json.loads((MODEL / "model.bim").read_text())["model"]["tables"]
     fields = {
         key: {item["name"] for item in table[group]}
@@ -36,6 +37,24 @@ def check_bundle():
     data, _ = json.JSONDecoder().raw_decode(preview)
     if not rows or data != [dict(zip(columns, row, strict=True)) for row in rows]:
         raise ValueError("Preview and model disagree")
+    if compare_db:
+        from build import build
+
+        expected = build("annual")
+        if columns != list(FIELDS.values()) or len(expected) != len(rows):
+            raise ValueError("Annual report shape differs from dbt")
+        for row, source in zip(rows, expected, strict=True):
+            for key, value in zip(FIELDS, row, strict=True):
+                original = source[key]
+                if key == "week_of":
+                    original = original.isoformat()
+                elif key.endswith("_usd"):
+                    original = float(original)
+                if value != original:
+                    raise ValueError(
+                        f"Annual export mismatch at {source['store_week']} in {key}"
+                    )
+        print(len(rows), "annual store weeks match dbt")
     for measure in table["measures"]:
         for ref in re.findall(r"\[([^]]+)\]", measure["expression"]):
             if ref not in fields["Column"] | fields["Measure"]:
@@ -63,8 +82,8 @@ def check_bundle():
     print(len(rows), "rows in both exports, field references and ZIP checked")
 
 
-def validate():
-    check_bundle()
+def validate(compare_db=False):
+    check_bundle(compare_db)
     registry = Registry(retrieve=fetch)
     count = 0
     for path in sorted(PROJECT.rglob("*")):
@@ -82,4 +101,10 @@ def validate():
 
 
 if __name__ == "__main__":
-    validate()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--compare-db",
+        action="store_true",
+        help="Rebuild annual dbt models and compare the existing exports without overwriting them",
+    )
+    validate(parser.parse_args().compare_db)

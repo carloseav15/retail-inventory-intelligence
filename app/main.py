@@ -273,7 +273,7 @@ def reconciliation(tools: Tools, params: Annotated[ReconciliationPage, Query()])
 def history(tools: Tools, sku: str, params: Annotated[Pagination, Query()]):
     """Trace one SKU across all completed cuts, most recent first."""
     return recon.listing(
-        tools, recon.HISTORY, {"sku": sku}, params.limit, params.offset
+        tools, recon.HISTORY, {"sku": sku, "week_of": None}, params.limit, params.offset
     )
 
 

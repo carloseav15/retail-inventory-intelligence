@@ -374,3 +374,36 @@ async def test_trend_matches_scorecard_and_store_scope(client):
     score = (await client.get("/stores/1/scorecard" + query)).json()
     for key, value in trend[-1].items():
         assert score[key] == value
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Weekly summary", ["2026-01-05"]),
+        ("Inventario de CHR-100", ["2026-01-05"]),
+        ("Which RFID sessions were recorded?", ["2026-01-05"]),
+        ("Show the count history for CHR-100", ["2026-01-05"]),
+        ("Historial de CHR-100 hasta 2026-01-12", ["2026-01-12", "2026-01-05"]),
+        ("Weekly summary 2026-01-19", ["2026-01-19"]),
+    ],
+)
+async def test_selected_cut(client, question, expected):
+    r = await client.post(
+        "/stores/1/ask", json={"question": question, "selected_week": "2026-01-05"}
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["outcome"] == "answered"
+    assert list(dict.fromkeys(x["week_of"] for x in data["sources"])) == expected
+    assert {s["week_of"] for s in data["sessions"]} == set(expected)
+
+
+async def test_orders_independent_of_cut(client):
+    response = await client.post(
+        "/stores/1/ask",
+        json={
+            "question": "What is the status of SO-1-2?",
+            "selected_week": "2026-01-05",
+        },
+    )
+    assert "processing" in response.json()["answer"]

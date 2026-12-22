@@ -77,6 +77,7 @@ QUEUE_ROWS = CUT + " AND action='search'" + RANK
 QUEUE = "SELECT * " + QUEUE_ROWS
 HISTORY = """
 SELECT * FROM reconciliation WHERE store_id=%(store)s AND sku=upper(%(sku)s)
+AND (%(week_of)s::date IS NULL OR week_of <= %(week_of)s)
 ORDER BY week_of DESC
 """
 

@@ -37,3 +37,5 @@ For the annual seed 42 dataset, check Desktop after refresh against these contro
 | 2026-01-05 | Demo Store 1 | 816 | 86,034 | 86,069 | 1 |
 
 For all stores on December 28, recurrence should be 318 / 4,065 (7.8%). Clear the week slicer to check the full trend and recovery chart. Native Desktop validation remains pending.
+
+To compare existing exports with the current annual database, run `uv run --locked python validate.py --compare-db` from this directory before regenerating the exports. This rebuilds local dbt models and leaves the report files intact.

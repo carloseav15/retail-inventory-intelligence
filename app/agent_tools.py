@@ -15,9 +15,10 @@ class Weekly(recon.Cut):
 
 
 class History(ToolArguments):
-    """All weekly counts of one SKU, newest first. No date filter."""
+    """Weekly counts of one SKU through the optional cutoff, newest first."""
 
     sku: str = Field(min_length=1)
+    week_of: date | None = None
 
 
 class Differences(recon.Filters):
