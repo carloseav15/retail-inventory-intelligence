@@ -219,3 +219,7 @@ Open [the RFID demo](http://127.0.0.1:3101). Select the January 19, 2026 week an
 ## Weekly analytics
 
 The [analytics project](analytics/README.md) builds tested dbt models from local PostgreSQL, an offline HTML review and an editable [Power BI project](analytics/powerbi/Inventory.pbip) with synthetic store-week aggregates.
+
+## SwiftUI reader
+
+Run `uv run --locked python mobile_demo.py` on macOS for the [offline RFID walkthrough](mobile/README.md). Use `uv run --locked python mobile_demo.py --check` for the Swift and PostgreSQL retry checks.

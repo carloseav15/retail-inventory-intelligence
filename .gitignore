@@ -21,3 +21,6 @@ analytics/.user.yml
 
 analytics/Inventory-IQ.zip
 analytics/Weekly-review.html
+
+mobile/.build/
+mobile/*.xcodeproj/
