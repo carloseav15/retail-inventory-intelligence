@@ -50,3 +50,5 @@ From the repository root, run `uv run --locked --extra aws python -m infra.rehea
 For the approved trial the intended AWS spend is at most USD 1. The four-hour estimate is USD 0.16 before variable charges. Keep the run attended. Review access to delete resources as well as provision them. Do not leave a deployment waiting for a login, a decision or the next session.
 
 The VPC ID scopes the pilot cluster, task family, repository, log group and alarm. Record the Terraform outputs privately before cleanup. Compare the account and region with the originals, inspect the destroy plan, and check the named resources directly after destroying. Confirm the absence of retained RDS snapshots, restore instances, running tasks, chargeable IPs, log groups and secrets. A clean Terraform state alone does not verify the bill. Record elapsed times, actual test results and delayed cost data separately. Never put credentials, authentication links or state in the evidence.
+
+See the [live pilot evidence](pilot-evidence.md) for the measured run, recovery scope and teardown status.
