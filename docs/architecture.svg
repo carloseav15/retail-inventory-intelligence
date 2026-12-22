@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="732" viewBox="0 0 900 732" role="img" aria-labelledby="title desc">
+<title id="title">Inventory IQ architecture</title>
+<desc id="desc">SwiftUI simulates RFID reads and queues sessions for FastAPI. PostgreSQL reconciles each store and week. A read-only API serves Next.js and the assistant. dbt exports weekly data to Power BI. In a separate AWS pilot, Fargate used RDS and wrote reports to S3.</desc>
+<defs>
+ <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#4760c8"/></marker>
+ <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dce4f4"/></pattern>
+ <style>
+ text{font-family:Inter,Arial,sans-serif;fill:#142244;font-size:20px;font-weight:700}
+ .label{font-size:14px;letter-spacing:2px;fill:#4059b6}
+ .sub{font-size:16px;font-weight:400;fill:#465673}
+ .flow{fill:none;stroke:#4760c8;stroke-width:2.5;marker-end:url(#arrow)}
+ .box{fill:white;stroke:#cbd5ea;stroke-width:1.5}
+ .white{fill:white}.light{fill:#bfd4ff}.mint{fill:#64e6c5}
+ </style>
+</defs>
+<rect width="900" height="732" rx="22" fill="#f3f6fd"/>
+<rect width="900" height="732" rx="22" fill="url(#dots)"/>
+<g transform="translate(36 33)">
+<rect width="44" height="44" rx="12" fill="#3458f5"/>
+<path d="M9 17l13-7 13 7-13 7zM9 23l13 7 13-7M9 29l13 7 13-7" stroke="white" fill="none" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="58" y="31" style="font-size:30px">Inventory IQ</text>
+<text x="828" y="29" class="label" text-anchor="end">SYSTEM ARCHITECTURE</text>
+</g>
+<text x="36" y="121" class="label">01   /   LOCAL DEMO</text>
+<g text-anchor="middle">
+<rect class="box" x="36" y="144" width="230" height="96" rx="14"/>
+<text x="151" y="183">SwiftUI simulator</text><text class="sub" x="151" y="211">Offline RFID queue</text>
+<path class="flow" d="M266 192H330"/>
+<rect class="box" x="335" y="144" width="230" height="96" rx="14"/>
+<text x="450" y="183">FastAPI import</text><text class="sub" x="450" y="211">Validate and deduplicate</text>
+<path class="flow" d="M565 192H629"/>
+<rect x="634" y="144" width="230" height="96" rx="14" fill="#304fdd"/>
+<text x="749" y="183" class="white">PostgreSQL</text><text x="749" y="211" class="sub white">Reconcile by store + week</text>
+<path class="flow" d="M749 240V323H570"/>
+<path class="flow" d="M749 323V451H570"/>
+<circle cx="749" cy="323" r="5" fill="#4760c8"/>
+<rect class="box" x="335" y="277" width="230" height="92" rx="14"/>
+<text x="450" y="315">FastAPI queries</text><text x="450" y="342" class="sub">Read-only store access</text>
+<path class="flow" d="M335 323H271"/>
+<rect class="box" x="36" y="277" width="230" height="92" rx="14"/>
+<text x="151" y="315">Next.js dashboard</text><text class="sub" x="151" y="342">Search list + assistant</text>
+<rect class="box" x="335" y="405" width="230" height="92" rx="14"/>
+<text x="450" y="443">dbt models</text><text class="sub" x="450" y="470">Test weekly aggregates</text>
+<path class="flow" d="M335 451H271"/>
+<rect class="box" x="36" y="405" width="230" height="92" rx="14"/>
+<text x="151" y="443">Power BI + HTML</text><text class="sub" x="151" y="470">Embedded snapshot</text>
+</g>
+<rect y="528" width="900" height="204" rx="22" fill="#111f3c"/>
+<text x="36" y="569" class="label mint">02   /   SEPARATE AWS PILOT</text>
+<text x="864" y="569" text-anchor="end" class="sub light">Terraform · Temporary infrastructure</text>
+<g text-anchor="middle">
+<text x="151" y="622" class="white">RDS PostgreSQL</text><text x="151" y="650" class="sub light">Private database</text>
+<text x="450" y="622" class="white">ECS Fargate</text><text x="450" y="650" class="sub light">Reconciliation job</text>
+<text x="749" y="622" class="white">Amazon S3</text><text x="749" y="650" class="sub light">Encrypted report</text>
+<path stroke="#64e6c5" stroke-width="2.5" fill="none" d="M270 627H330m-10-8 10 8-10 8m-40-16-10 8 10 8M570 627H630m-10-8 10 8-10 8"/>
+<path d="M36 674H864" stroke="#344561"/>
+<text x="450" y="706" class="sub light">CloudWatch monitored three tasks. Terraform removed all 22 managed resources.</text>
+</g>
+</svg>

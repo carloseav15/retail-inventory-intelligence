@@ -2,6 +2,12 @@
 
 The generator builds synthetic weekly inventory history in a local PostgreSQL database. It connects a fictional order catalog to physical counts, reservations and targeted RFID searches. All customers, prices, tags and observations are simulated. No workplace files, live readers, external APIs or cloud accounts are required.
 
+## Inventory IQ architecture
+
+![SwiftUI sends synthetic RFID sessions to FastAPI. PostgreSQL supplies the dashboard, assistant and weekly exports. The temporary AWS batch pilot runs separately.](docs/architecture.svg)
+
+[Open the diagram](docs/architecture.svg) · [Read the verification record](AUDIT.md) · [Review the AWS pilot](infra/pilot-evidence.md)
+
 ## Run the sample
 
 Use Python 3.12 and uv as a non-root user. Tested on Apple Silicon with PostgreSQL 16 via pgserver. The bundled database runs on a Unix socket, keeps its files in the ignored `.local/db` directory and stops when the client exits. Use it only for local development.
