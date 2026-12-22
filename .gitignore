@@ -12,3 +12,12 @@ web/*.tsbuildinfo
 output/
 .playwright-cli/
 web/next-env.d.ts
+
+analytics/target/
+analytics/logs/
+analytics/dbt_packages/
+analytics/.user.yml
+**/.pbi/
+
+analytics/Inventory-IQ.zip
+analytics/Weekly-review.html

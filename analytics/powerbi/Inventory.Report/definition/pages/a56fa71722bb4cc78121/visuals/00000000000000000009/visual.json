@@ -1,0 +1,206 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.1.0/schema.json",
+  "name": "00000000000000000009",
+  "position": {
+    "x": 20,
+    "y": 550,
+    "width": 1240,
+    "height": 242,
+    "z": 9,
+    "tabOrder": 9
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Store"
+                }
+              },
+              "queryRef": "Weekly.Store",
+              "nativeQueryRef": "Store"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Units short"
+                }
+              },
+              "queryRef": "Weekly.Units short",
+              "nativeQueryRef": "Units short"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Surplus units"
+                }
+              },
+              "queryRef": "Weekly.Surplus units",
+              "nativeQueryRef": "Surplus units"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Pending value"
+                }
+              },
+              "queryRef": "Weekly.Pending value",
+              "nativeQueryRef": "Pending value"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Repeated cases"
+                }
+              },
+              "queryRef": "Weekly.Repeated cases",
+              "nativeQueryRef": "Repeated cases"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Persistent cases"
+                }
+              },
+              "queryRef": "Weekly.Persistent cases",
+              "nativeQueryRef": "Persistent cases"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Resolved cases"
+                }
+              },
+              "queryRef": "Weekly.Resolved cases",
+              "nativeQueryRef": "Resolved cases"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Initially missing"
+                }
+              },
+              "queryRef": "Weekly.Initially missing",
+              "nativeQueryRef": "Initially missing"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Recovered units"
+                }
+              },
+              "queryRef": "Weekly.Recovered units",
+              "nativeQueryRef": "Recovered units"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weekly"
+                    }
+                  },
+                  "Property": "Recovery rate"
+                }
+              },
+              "queryRef": "Weekly.Recovery rate",
+              "nativeQueryRef": "Recovery rate"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Store detail · Latest selected week'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -215,3 +215,7 @@ Open [the RFID demo](http://127.0.0.1:3101). Select the January 19, 2026 week an
 - This is a single-user loopback demo. Everyone with access to the local web port shares the store scope selected at launch. No public deployment, login administration, or import writes are exposed. Next.js uses a temporary server-only read token. The assistant uses the same store permissions as the reports.
 - The interface adapts Matchinmo's modal, list/detail and style conventions and the order agent's question, suggestion and source inspection patterns. Neither existing app is a runtime dependency.
 - Use `npm --prefix web run check`, `npm --prefix web run build`, `uv run --locked pytest -q` and `uv run python smoke_api.py` for checks. Next.js generates next-env.d.ts on startup or build.
+
+## Weekly analytics
+
+The [analytics project](analytics/README.md) builds tested dbt models from local PostgreSQL, an offline HTML review and an editable [Power BI project](analytics/powerbi/Inventory.pbip) with synthetic store-week aggregates.

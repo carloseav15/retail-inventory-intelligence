@@ -1,0 +1,13 @@
+inventory_iq:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('RII_PG_SOCKET') }}"
+      port: 5432
+      user: postgres
+      password: ""
+      dbname: postgres
+      schema: "bi_{{ env_var('RII_DATASET') }}"
+      threads: 2
+      sslmode: disable

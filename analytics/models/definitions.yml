@@ -1,0 +1,26 @@
+version: 2
+sources:
+  - name: operational
+    schema: "demo_{{ env_var('RII_DATASET') }}"
+    tables:
+      - name: weekly_evidence
+      - name: products
+      - name: stores
+      - name: reconciliation
+models:
+  - name: stg_counts
+    description: One row per store, completed week and product. Only synthetic data.
+  - name: weekly_store
+    description: Comparable weekly counts, recoveries and gross exposure by store.
+    columns:
+      - name: store_id
+        data_tests: [not_null]
+      - name: week_of
+        data_tests: [not_null]
+      - name: store_week
+        data_tests: [unique, not_null]
+  - name: weekly_portfolio
+    description: All-store weekly totals and exposure change in consecutive weeks.
+    columns:
+      - name: week_of
+        data_tests: [unique, not_null]

@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Inventory IQ · Weekly review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f7fc;
+        color: #18233a;
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main,
+      header > div {
+        max-width: 1320px;
+        margin: auto;
+        padding: 0 4%;
+      }
+      header {
+        background: #121e38;
+        color: white;
+      }
+      header > div,
+      .flex {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      header > div {
+        min-height: 68px;
+      }
+      header b {
+        font-size: 21px;
+        letter-spacing: -0.7px;
+      }
+      header em {
+        font-style: normal;
+        color: #93b1ff;
+      }
+      header small {
+        color: #c8d4ed;
+      }
+      main {
+        padding-top: 32px;
+        padding-bottom: 48px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 30px;
+        letter-spacing: -1px;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.4px;
+      }
+      p,
+      small {
+        color: #61718b;
+        font-size: 13px;
+      }
+      label {
+        font-size: 12px;
+        color: #61718b;
+        font-weight: 600;
+      }
+      select {
+        display: block;
+        margin-top: 4px;
+        border: 1px solid #d7dfed;
+        color: #1a2c49;
+        border-radius: 8px;
+        background: white;
+        padding: 10px 18px;
+        font-size: 14px;
+      }
+      section,
+      .card {
+        border: 1px solid #dfe5ef;
+        background: white;
+        border-radius: 15px;
+        padding: 21px;
+        min-width: 0;
+      }
+      section,
+      .metrics,
+      .charts,
+      footer {
+        margin-top: 20px;
+      }
+      .metrics,
+      .charts {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .charts {
+        grid-template-columns: 1.65fr 1fr;
+      }
+      .charts section {
+        margin: 0;
+      }
+      .card {
+        border-top: 3px solid var(--color);
+      }
+      .card strong {
+        display: block;
+        font-size: 28px;
+        letter-spacing: -0.8px;
+        margin: 8px 0;
+      }
+      .card b {
+        font-weight: 550;
+        color: #45536e;
+      }
+      .trend {
+        display: flex;
+        height: 208px;
+        align-items: end;
+        gap: 2%;
+        padding-top: 16px;
+        border-bottom: 1px solid #dfe5ef;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 50px,
+          #edf0f6 51px
+        );
+      }
+      .bar {
+        flex: 1;
+        min-width: 0;
+        border-radius: 5px 5px 0 0;
+        background: #a6bafa;
+        border: 0;
+        cursor: pointer;
+        padding: 0;
+        position: relative;
+      }
+      .bar:last-child,
+      .bar:hover {
+        background: #355df1;
+      }
+      .bar:focus-visible {
+        outline: 3px solid #142647;
+      }
+      .dates {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+      }
+      .legend {
+        color: #3055d7;
+        font-weight: 600;
+        font-size: 13px;
+        min-height: 20px;
+        margin-top: 6px;
+      }
+      .ranking {
+        margin-top: 18px;
+      }
+      .rank {
+        margin-top: 12px;
+      }
+      .track {
+        background: #eff2f8;
+        border-radius: 4px;
+        height: 7px;
+        margin-top: 5px;
+      }
+      .track div {
+        height: 100%;
+        border-radius: 4px;
+        background: #129986;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        white-space: nowrap;
+        margin-top: 16px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        padding: 12px 9px;
+        border-bottom: 1px solid #edf0f6;
+        text-align: right;
+      }
+      th {
+        font-weight: 550;
+        color: #52627f;
+        background: #f5f7fb;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      footer {
+        color: #63718a;
+        font-size: 12px;
+      }
+      .rank .flex {
+        font-size: 13px;
+      }
+      @media (max-width: 840px) {
+        .metrics {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .charts {
+          grid-template-columns: 1fr;
+        }
+        .card {
+          padding: 13px;
+        }
+        .card strong {
+          font-size: 23px;
+        }
+        .metrics {
+          gap: 10px;
+        }
+        header small {
+          font-size: 11px;
+        }
+        main {
+          padding-top: 22px;
+        }
+        section {
+          padding: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <b>Inventory <em>IQ</em></b
+        ><small>Analytics &nbsp; / &nbsp; Synthetic dataset</small>
+      </div>
+    </header>
+    <main>
+      <div class="flex">
+        <div>
+          <h1>Weekly review</h1>
+          <p id="subtitle"></p>
+        </div>
+        <div class="flex">
+          <label>Store<select id="stores"></select></label
+          ><label>Week of<select id="weeks"></select></label>
+        </div>
+      </div>
+      <div class="metrics" id="cards" aria-live="polite"></div>
+      <div class="charts">
+        <section>
+          <h2>Gross exposure · USD</h2>
+          <p>Choose a bar to inspect that week.</p>
+          <div class="legend" id="label"></div>
+          <div class="trend" id="plot"></div>
+          <div class="dates" id="dates"></div>
+        </section>
+        <section>
+          <h2>Pending value by store</h2>
+          <p>Shortages only, at synthetic retail prices.</p>
+          <div id="ranking" class="ranking"></div>
+        </section>
+      </div>
+      <section>
+        <h2>Store detail</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th>Short</th>
+                <th>Surplus</th>
+                <th>Pending value</th>
+                <th>Repeated</th>
+                <th>3+ weeks</th>
+                <th>Resolved</th>
+                <th>Recovered</th>
+                <th>Recovery rate</th>
+              </tr>
+            </thead>
+            <tbody id="detail"></tbody>
+          </table>
+        </div>
+      </section>
+      <footer>
+        Inventory IQ · Local dbt snapshot. Exposure is the gross value of
+        discrepancies, not a loss estimate. Recurrence compares open cases to
+        the previous week. Recovery counts only additional physical evidence
+        from follow-up scans. A dash indicates no initial shortage.
+      </footer>
+    </main>
+    <script>
+      function escapeText(value) {
+        const el = document.createElement("span");
+        el.textContent = value;
+        return el.innerHTML;
+      }
+      const data = __WEEKLY_ROWS__;
+      const get = (id) => document.getElementById(id),
+        stores = get("stores"),
+        weeks = get("weeks");
+      const dates = [...new Set(data.map((r) => r.Week))];
+      const fmt = (n) => n.toLocaleString("en-US"),
+        cash = (n) => "$" + fmt(n),
+        pct = (n, d) => (d ? ((n / d) * 100).toFixed(1) + "%" : "—");
+      const day = (d) =>
+        new Date(d + "T12:00:00").toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+      stores.add(new Option("All stores", ""));
+      for (const s of new Set(data.map((r) => r.Store)))
+        stores.add(new Option(s, s));
+      for (const d of [...dates].reverse()) weeks.add(new Option(day(d), d));
+      function update() {
+        const filtered = data.filter(
+          (r) => !stores.value || r.Store === stores.value,
+        );
+        const rows = filtered
+          .filter((r) => r.Week === weeks.value)
+          .sort((a, b) => b.PendingUSD - a.PendingUSD);
+        const sum = (k, set = rows) => set.reduce((a, b) => a + b[k], 0);
+        get("subtitle").textContent =
+          day(weeks.value) + " · " + fmt(sum("Products")) + " store–SKU counts";
+        const cards = [
+          [
+            "Pending value",
+            cash(sum("PendingUSD")),
+            fmt(sum("Short")) + " short units",
+            "#355df1",
+          ],
+          [
+            "Gross exposure",
+            cash(sum("ExposureUSD")),
+            fmt(sum("Surplus")) + " surplus units included",
+            "#8651cf",
+          ],
+          [
+            "Recurrence rate",
+            pct(sum("Repeats"), sum("OpenLines")),
+            fmt(sum("Repeats")) +
+              " of " +
+              fmt(sum("OpenLines")) +
+              " open cases",
+            "#ea9a2d",
+          ],
+          [
+            "Recovered units",
+            fmt(sum("Recovered")),
+            "Of " + fmt(sum("InitialShort")) + " initially missing",
+            "#129986",
+          ],
+        ];
+        get("cards").innerHTML = cards
+          .map(
+            ([title, value, note, color]) =>
+              '<div class="card" style="--color:' +
+              color +
+              '"><b>' +
+              title +
+              "</b><strong>" +
+              value +
+              "</strong><small>" +
+              note +
+              "</small></div>",
+          )
+          .join("");
+        const cuts = dates.filter((d) => d <= weeks.value).slice(-12),
+          values = cuts.map((d) =>
+            sum(
+              "ExposureUSD",
+              filtered.filter((r) => r.Week === d),
+            ),
+          );
+        const plot = get("plot");
+        plot.replaceChildren();
+        const describe = (i) => day(cuts[i]) + " · " + cash(values[i]);
+        const reset = () =>
+          (get("label").textContent = describe(cuts.length - 1));
+        reset();
+        cuts.forEach((d, i) => {
+          const b = document.createElement("button");
+          b.className = "bar";
+          b.style.height =
+            Math.max(1, (100 * values[i]) / Math.max(1, ...values)) + "%";
+          b.setAttribute("aria-label", describe(i));
+          b.onfocus = b.onmouseenter = () =>
+            (get("label").textContent = describe(i));
+          b.onblur = b.onmouseleave = reset;
+          b.onclick = () => {
+            weeks.value = d;
+            update();
+          };
+          plot.append(b);
+        });
+        get("dates").innerHTML =
+          "<small>" +
+          day(cuts[0]) +
+          "</small><small>" +
+          day(weeks.value) +
+          "</small>";
+        get("ranking").innerHTML = rows
+          .map(
+            (r) =>
+              '<div class="rank"><div class="flex">' +
+              escapeText(r.Store) +
+              "<b>" +
+              cash(r.PendingUSD) +
+              '</b></div><div class="track"><div style="width:' +
+              (100 * r.PendingUSD) / Math.max(1, rows[0].PendingUSD) +
+              '%"></div></div></div>',
+          )
+          .join("");
+        get("detail").innerHTML = rows
+          .map(
+            (r) =>
+              "<tr>" +
+              [
+                r.Store,
+                r.Short,
+                r.Surplus,
+                cash(r.PendingUSD),
+                r.Repeats,
+                r.Persistent,
+                r.Resolved,
+                r.Recovered,
+                pct(r.Recovered, r.InitialShort),
+              ]
+                .map((x) => "<td>" + escapeText(x) + "</td>")
+                .join("") +
+              "</tr>",
+          )
+          .join("");
+      }
+      stores.onchange = weeks.onchange = update;
+      update();
+    </script>
+  </body>
+</html>

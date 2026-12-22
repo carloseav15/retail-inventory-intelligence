@@ -1,0 +1,9 @@
+name: inventory_iq
+version: '1.0.0'
+config-version: 2
+profile: inventory_iq
+flags:
+  send_anonymous_usage_stats: false
+models:
+  inventory_iq:
+    +materialized: table
