@@ -1,0 +1,30 @@
+name: Inventory IQ checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: "3.12"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install locked tooling
+        run: |
+          python3 -m pip install --user uv==0.12.20
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          version=1.17.3
+          file=terraform_${version}_linux_amd64.zip
+          base=https://releases.hashicorp.com/terraform/$version
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$file"
+          curl -fsSL "$base/terraform_${version}_SHA256SUMS" | grep " $file$" | sha256sum -c -
+          unzip "$file" terraform
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Test Python, mocked infrastructure and isolated Docker restore
+        run: bash checks.sh

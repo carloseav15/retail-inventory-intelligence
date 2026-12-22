@@ -24,3 +24,8 @@ analytics/Weekly-review.html
 
 mobile/.build/
 mobile/*.xcodeproj/
+
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars*

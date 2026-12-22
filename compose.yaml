@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - inventory:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d inventory"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  seed:
+    build: {context: ., target: backend}
+    depends_on:
+      db: {condition: service_healthy}
+    command: ["python","container_seed.py"]
+    environment:
+      PGHOST: db
+      PGDATABASE: inventory
+      PGUSER: postgres
+      PGPASSWORD: ${DB_PASSWORD:?}
+      READER_PASSWORD: ${READER_PASSWORD:?}
+  api:
+    build: {context: ., target: backend}
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    environment:
+      RII_POSTGRES: external
+      PGHOST: db
+      PGDATABASE: inventory
+      PGUSER: iq_reader
+      PGPASSWORD: ${READER_PASSWORD:?}
+      RII_AGENT_MODE: local
+      RII_DATASET: rfid
+      RII_KEYS: '{"${WEB_TOKEN:?}":[1]}'
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  web:
+    build: {context: ., target: frontend}
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      RII_API_URL: http://api:8000
+      RII_WEB_TOKEN: ${WEB_TOKEN:?}
+    ports: ["127.0.0.1::3000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/stores').then(r=>process.exit(r.ok?0:1))"]
+      interval: 4s
+      timeout: 5s
+      retries: 20
+volumes:
+  inventory:

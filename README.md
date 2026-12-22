@@ -223,3 +223,7 @@ The [analytics project](analytics/README.md) builds tested dbt models from local
 ## SwiftUI reader
 
 Run `uv run --locked python mobile_demo.py` on macOS for the [offline RFID walkthrough](mobile/README.md). Use `uv run --locked python mobile_demo.py --check` for the Swift and PostgreSQL retry checks.
+
+## Containers and infrastructure
+
+Run `bash checks.sh` for local CI including an isolated Docker restore and mocked Terraform tests. The [infrastructure guide](infra/README.md) covers prerequisites, pricing assumptions and shutdown. AWS provisioning is separate from CI.

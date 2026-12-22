@@ -4,7 +4,6 @@ import argparse
 from contextlib import contextmanager
 from pathlib import Path
 
-import pgserver
 import psycopg
 from psycopg import sql
 
@@ -21,6 +20,8 @@ PRODUCTS = [
 
 @contextmanager
 def database(path):
+    import pgserver
+
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     server = pgserver.get_server(path.resolve())
     with psycopg.connect(server.get_uri()) as conn:

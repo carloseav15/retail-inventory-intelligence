@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated
 
-import pgserver
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -80,11 +79,23 @@ async def lifespan(app):
     dataset = os.environ.get("RII_DATASET", "sample")
     if not dataset.isascii() or not dataset.isidentifier() or len(dataset) > 40:
         raise RuntimeError("Invalid RII_DATASET")
-    path = ROOT / ".local/db"
-    if not (path / "PG_VERSION").is_file():
-        raise RuntimeError("Run inventory.py first")
-    server = pgserver.get_server(path)
-    app.state.uri = server.get_uri()
+    if os.environ.get("RII_POSTGRES") == "external":
+        if not all(
+            os.environ.get(key)
+            for key in ("PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD")
+        ):
+            raise RuntimeError(
+                "External PostgreSQL requires explicit connection settings"
+            )
+        app.state.uri = ""  # libpq reads PG* without logging a connection string
+    else:
+        import pgserver
+
+        path = ROOT / ".local/db"
+        if not (path / "PG_VERSION").is_file():
+            raise RuntimeError("Run inventory.py first")
+        server = pgserver.get_server(path)
+        app.state.uri = server.get_uri()
     app.state.schema = "demo_" + dataset
     with psycopg.connect(app.state.uri) as conn:
         if not conn.execute(
