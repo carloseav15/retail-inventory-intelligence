@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="store_week">%1$s · semana del %2$s</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_missing">Por encontrar</string>
+    <string name="product_expected_found">Esperadas %1$d · Encontradas %2$d</string>
+    <string name="product_expected">Esperadas %1$d</string>
+    <string name="product_not_counted">Sin contar</string>
+    <string name="product_complete">Completo</string>
+    <plurals name="product_missing">
+        <item quantity="one">Falta %d</item>
+        <item quantity="many">Faltan %d</item>
+        <item quantity="other">Faltan %d</item>
+    </plurals>
+    <plurals name="product_extra">
+        <item quantity="one">Sobra %d</item>
+        <item quantity="many">Sobran %d</item>
+        <item quantity="other">Sobran %d</item>
+    </plurals>
+    <string name="nothing_missing">No queda nada por encontrar.</string>
+    <string name="count_first">Haz el conteo completo para ver qué falta.</string>
+    <string name="no_data">Conéctate una vez para descargar los productos de la tienda. Después puedes contar sin conexión.</string>
+    <string name="sync_now">Sincronizar</string>
+    <string name="sync_up_to_date">Todo está sincronizado</string>
+    <plurals name="sync_pending">
+        <item quantity="one">%d conteo guardado en este equipo</item>
+        <item quantity="many">%d conteos guardados en este equipo</item>
+        <item quantity="other">%d conteos guardados en este equipo</item>
+    </plurals>
+    <string name="sync_running">Sincronizando…</string>
+    <string name="sync_waiting">Esperando conexión. Se sincronizará solo.</string>
+    <string name="sync_retry">El servidor no respondió. Se volverá a intentar solo.</string>
+    <string name="sync_denied">El servidor negó el acceso. Revisa las claves de acceso.</string>
+    <string name="rejected_conflict">El servidor ya tiene otro conteo de esta semana y rechazó este.</string>
+    <string name="rejected_invalid">El servidor no pudo relacionar este conteo con sus registros.</string>
+    <string name="discard_count">Descartar este conteo</string>
+    <string name="full_count">Conteo completo</string>
+    <string name="search_count">Buscar lo que falta</string>
+    <string name="start_full">Empezar conteo completo</string>
+    <string name="resume_full">Continuar conteo completo</string>
+    <string name="start_search">Buscar lo que falta</string>
+    <string name="resume_search">Continuar búsqueda</string>
+    <string name="simulated_reader">Lector simulado. No hay equipo conectado.</string>
+    <plurals name="units_seen">
+        <item quantity="one">%d unidad</item>
+        <item quantity="many">%d unidades</item>
+        <item quantity="other">%d unidades</item>
+    </plurals>
+    <plurals name="reads_received">
+        <item quantity="one">%d lectura</item>
+        <item quantity="many">%d lecturas</item>
+        <item quantity="other">%d lecturas</item>
+    </plurals>
+    <string name="tag_detail">%1$d× · %2$d dBm</string>
+    <string name="scan">Leer</string>
+    <string name="pause">Pausar</string>
+    <string name="finish_count">Terminar conteo</string>
+    <string name="back">Volver</string>
+</resources>
