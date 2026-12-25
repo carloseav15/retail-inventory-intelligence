@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Inventory IQ</string>
+    <string name="store_week">%1$s · week of %2$s</string>
+    <string name="filter_all">All</string>
+    <string name="filter_missing">To find</string>
+    <string name="product_expected_found">Expected %1$d · Found %2$d</string>
+    <string name="product_expected">Expected %1$d</string>
+    <string name="product_not_counted">Not counted</string>
+    <string name="product_complete">Complete</string>
+    <plurals name="product_missing">
+        <item quantity="one">%d missing</item>
+        <item quantity="other">%d missing</item>
+    </plurals>
+    <plurals name="product_extra">
+        <item quantity="one">%d extra</item>
+        <item quantity="other">%d extra</item>
+    </plurals>
+    <string name="nothing_missing">Nothing left to find.</string>
+    <string name="count_first">Run the full count to see what is missing.</string>
+    <string name="no_data">Connect once to download this store\'s products. After that you can count offline.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_up_to_date">Everything is synced</string>
+    <plurals name="sync_pending">
+        <item quantity="one">%d count saved on this device</item>
+        <item quantity="other">%d counts saved on this device</item>
+    </plurals>
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_waiting">Waiting for a connection. It will sync by itself.</string>
+    <string name="sync_retry">The server did not answer. It will try again by itself.</string>
+    <string name="sync_denied">The server denied access. Check the access tokens.</string>
+    <string name="rejected_conflict">The server already has another count for this week, so it refused this one.</string>
+    <string name="rejected_invalid">The server could not match this count to its records.</string>
+    <string name="discard_count">Discard this count</string>
+    <string name="full_count">Full count</string>
+    <string name="search_count">Search for missing units</string>
+    <string name="start_full">Start full count</string>
+    <string name="resume_full">Resume full count</string>
+    <string name="start_search">Search for missing units</string>
+    <string name="resume_search">Resume search</string>
+    <string name="simulated_reader">Simulated reader. No hardware connected.</string>
+    <plurals name="units_seen">
+        <item quantity="one">%d unit</item>
+        <item quantity="other">%d units</item>
+    </plurals>
+    <plurals name="reads_received">
+        <item quantity="one">%d read</item>
+        <item quantity="other">%d reads</item>
+    </plurals>
+    <string name="tag_detail">%1$d× · %2$d dBm</string>
+    <string name="scan">Scan</string>
+    <string name="pause">Pause</string>
+    <string name="finish_count">Finish count</string>
+    <string name="back">Back</string>
+</resources>
